@@ -129,6 +129,7 @@ function pie(site, ctx) {
         <div class="pie__inferior">
           <p>${esc(site.copyright)}</p>
           <p>Solo mayores de 18 años.</p>
+          <p>web: <a href="https://meowrhino.studio" target="_blank" rel="noopener">meowrhino.studio</a></p>
         </div>
       </div>
     </footer>`;
@@ -173,7 +174,7 @@ try {
   const d = JSON.parse(sessionStorage.getItem('transicion'));
   back = !d && performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
   if (d?.carga) html.style.setProperty('--carga', d.carga);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && (back || d)) html.classList.add('tapada');
+  if (back || d) html.classList.add('tapada');
 } catch {}
 window.revelada = 'onpagereveal' in window ? new Promise((done) => addEventListener('pagereveal', (e) => {
   const vt = e.viewTransition;

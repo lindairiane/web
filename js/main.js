@@ -50,7 +50,6 @@ function heroCarrusel() {
   };
 
   const arrancar = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     detener();
     temporizador = setInterval(() => ir(actual + 1), PAUSA);
   };
@@ -215,7 +214,6 @@ function formularioContacto() {
    Aparición suave al hacer scroll
    --------------------------------------------------------------- */
 function apariciones() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const todos = [...document.querySelectorAll('[data-aparece]')];
   if (!todos.length || !('IntersectionObserver' in window)) return;
 
