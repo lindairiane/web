@@ -38,6 +38,14 @@ Puedes meter todas las que quieras. Se preparan solas para que la web no pese
 En unos minutos está en la web. Si actualizas y no está, espera un poco más y
 vuelve a actualizar.
 
+### Dejarla a medias: borrador
+
+**Guardar borrador** (al lado de Publicar) la guarda sin sacarla en la web.
+Luego la encuentras abajo, en **Tus entradas**, arriba del todo y con la
+palabra *borrador*: **corregir** la abre, y desde ahí puedes seguir guardando
+el borrador o darle a **Publicar**. Sirve para empezar en el móvil y acabar en
+el ordenador.
+
 ### Si no te deja publicar: guardar y subir
 
 Pasa si se ha olvidado la contraseña o algo falla. No cierres la pestaña:
@@ -103,16 +111,17 @@ la anterior: así también se corrige una entrada.
 
 ## Corregir o borrar algo ya publicado
 
-Las entradas están en GitHub, en `posts/`, cada una en la carpeta de su
-categoría y con la fecha delante del nombre.
+Debajo del editor está **Tus entradas**: las últimas, y un buscador para las
+más antiguas (escribe una palabra del título).
 
-- **Corregir**: abres la entrada, el **lápiz** arriba a la derecha, cambias el
-  texto (lo que hay entre `<p>` y `</p>` es cada párrafo) y **Commit changes**.
-- **Borrar**: abres la entrada, los **tres puntos** arriba a la derecha →
-  **Delete file** → **Commit changes**. Sus fotos son los archivos con el mismo
-  nombre y `-1`, `-2`… al final: bórralas igual.
+- **corregir** la abre en el editor, con su texto y sus fotos. Cambias lo que
+  quieras y **Publicar** la guarda encima. El título se puede cambiar; la
+  fecha y la categoría no, porque cambiarían su dirección en internet.
+- **borrar** pregunta antes y la quita de la web, con sus fotos.
 
 Nada se pierde del todo: si te equivocas, Manu lo recupera.
+
+Una entrada recién publicada tarda unos minutos en salir en la lista.
 
 ---
 

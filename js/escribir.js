@@ -7,8 +7,10 @@
      y sus fotos, ya con su nombre, y se suben juntas a posts/<categoría>/
      desde la página de GitHub que se abre con el enlace.
    Las fotos van al lado de la entrada: 2026-12-09_titulo-1.webp.
-   Con contraseña, además, «Tus entradas»: abrir una ya publicada para
-   corregirla (se guarda encima, con la misma dirección) o borrarla. */
+   Con contraseña, además, «Guardar borrador» (se guarda en su repo con la
+   marca <!-- borrador --> y la web no lo enseña) y «Tus entradas»: abrir una
+   ya publicada, o un borrador, para corregirla (se guarda encima, con la
+   misma dirección) o borrarla. */
 
 const { repo, rama, web } = window.CONFIG;
 
@@ -77,6 +79,7 @@ function abrirEditor(conClave) {
   $('editor').hidden = false;
   $('salir').hidden = !conClave;
   $('publicar').hidden = !conClave;
+  $('guardarBorrador').hidden = !conClave;
   // Sin contraseña, «Guardar» es el botón principal.
   $('descargar').className = conClave ? 'escritorio__secundario' : 'boton';
   $('fecha').value = hoy();
@@ -352,15 +355,17 @@ $('titulo').addEventListener('input', refrescarRuta);
 $('fecha').addEventListener('change', refrescarRuta);
 
 // La entrada y sus fotos, ya con el nombre que tienen que tener.
-function ficherosDeLaEntrada() {
+// borrador: con la marca arriba, para que el build no la publique.
+function ficherosDeLaEntrada(borrador = false) {
   const titulo = $('titulo').value.trim();
   const base = editando?.base || `${$('fecha').value || hoy()}_${slugificar(titulo)}`;
   const nombres = nombresDeFotos(base);
-  const cabecera = editando?.cabecera || '';
-  return [
+  const cabecera = `${borrador ? '<!-- borrador -->\n' : ''}${editando?.cabecera || ''}`;
+  const ficheros = [
     { nombre: `${base}.html`, blob: new Blob([`${cabecera}<h1>${titulo}</h1>\n\n${cuerpoLimpio(nombres)}\n`], { type: 'text/html' }) },
     ...[...nombres].map(([src, nombre]) => ({ nombre, blob: pendientes.get(src) })),
   ];
+  return { ficheros, nombres, base };
 }
 
 /* Sin contraseña, como en El mundo de las Jordis: se descargan la entrada y
@@ -370,7 +375,7 @@ $('descargar').addEventListener('click', async () => {
   if (!$('titulo').value.trim()) return estado('Ponle un título.', true);
   if (!cuerpo.textContent.trim() && !cuerpo.querySelector('img')) return estado('La entrada está vacía.', true);
 
-  const ficheros = ficherosDeLaEntrada();
+  const { ficheros } = ficherosDeLaEntrada();
   for (const f of ficheros) {
     const enlace = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f.blob), download: f.nombre });
     enlace.click();
@@ -399,38 +404,53 @@ async function enviar(categoria, ficheros, reemplazar) {
   return true;
 }
 
-$('publicar').addEventListener('click', async () => {
+// Publicar (sale en la web) o guardar como borrador (se guarda, no sale).
+async function guardar(borrador) {
   if (!$('titulo').value.trim()) return estado('Ponle un título.', true);
-  if (!cuerpo.textContent.trim() && !cuerpo.querySelector('img')) return estado('La entrada está vacía.', true);
+  if (!borrador && !cuerpo.textContent.trim() && !cuerpo.querySelector('img')) return estado('La entrada está vacía.', true);
+  if (borrador && editando && !editando.borrador
+    && !confirm('Esta entrada está publicada. Si la guardas como borrador, deja de verse en la web hasta que la publiques. ¿Sigo?')) return;
 
-  const boton = $('publicar');
-  boton.disabled = true;
+  const botones = [$('publicar'), $('guardarBorrador')];
+  botones.forEach((b) => (b.disabled = true));
   try {
+    const { ficheros: blobs, nombres, base } = ficherosDeLaEntrada(borrador);
     const ficheros = [];
-    for (const f of ficherosDeLaEntrada()) {
-      ficheros.push({ nombre: f.nombre, base64: bytesABase64(await f.blob.arrayBuffer()) });
-    }
+    for (const f of blobs) ficheros.push({ nombre: f.nombre, base64: bytesABase64(await f.blob.arrayBuffer()) });
     estado('Subiendo…');
     // Al corregir ya se sabe que existe: se guarda encima sin preguntar.
     if (!(await enviar($('categoria').value, ficheros, Boolean(editando)))) return estado('');
 
     if (!editando) olvidarBorrador();
-    empezarNueva();
-    estado('Publicado. En unos minutos estará en la web.');
+    if (!borrador) {
+      empezarNueva();
+      return estado('Publicado. En unos minutos estará en la web.');
+    }
+    // El borrador se queda abierto, ya como una entrada guardada: lo siguiente se guarda encima.
+    for (const img of cuerpo.querySelectorAll('img')) {
+      const nombre = nombres.get(img.getAttribute('src'));
+      if (nombre) img.dataset.src = nombre;
+    }
+    pendientes.clear();
+    marcarEditando({ categoria: $('categoria').value, base, cabecera: editando?.cabecera || '', titulo: $('titulo').value.trim(), borrador: true });
+    estado('Borrador guardado. No sale en la web hasta que le des a Publicar.');
   } catch (err) {
     // El mensaje ya dice qué pasa; lo escrito sigue ahí, y «Guardar» siempre funciona.
     estado(`${err.message} No cierres la pestaña: puedes darle a «Guardar».`, true);
   } finally {
-    boton.disabled = false;
+    botones.forEach((b) => (b.disabled = false));
   }
-});
+}
+
+$('publicar').addEventListener('click', () => guardar(false));
+$('guardarBorrador').addEventListener('click', () => guardar(true));
 
 /* ---------------------------------------------------------------
    Tus entradas: corregir o borrar una ya publicada (solo con contraseña).
    La lista sale de /escribir/entradas.json, que hace el build: una recién
    publicada tarda unos minutos en salir en ella, como en el blog.
    --------------------------------------------------------------- */
-let editando = null; // { categoria, base, cabecera, titulo }
+let editando = null; // { categoria, base, cabecera, titulo, borrador }
 let entradas = [];
 
 // Lo que se ve en el editor: la foto publicada (el src de la entrada se guarda en data-src).
@@ -444,6 +464,20 @@ function srcParaVer(src, categoria) {
 }
 
 const textoDe = (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent;
+
+// Lo que se ve arriba del editor mientras se corrige una entrada o un borrador.
+function marcarEditando(e) {
+  editando = e;
+  $('fecha').disabled = true; // cambiarlas cambiaría la dirección, que Google ya tiene
+  $('categoria').disabled = true;
+  $('editandoTitulo').textContent = e.titulo;
+  $('editandoQue').textContent = e.borrador ? 'Borrador' : 'Corrigiendo';
+  $('editandoAyuda').textContent = e.borrador
+    ? 'Guardar borrador lo guarda encima; Publicar lo saca en la web.'
+    : 'Publicar la guarda encima.';
+  $('editando').hidden = false;
+  refrescarRuta();
+}
 
 function empezarNueva() {
   editando = null;
@@ -472,18 +506,17 @@ async function editar(e) {
     if (!res.ok) throw new Error(await mensajeDe(res));
     const { html } = await res.json();
 
-    const cabecera = html.match(/^<!--\s*portada:.*?-->\s*/m)?.[0] || '';
-    const titulo = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.trim() || '';
-    const resto = html.replace(cabecera, '').replace(/<h1[^>]*>[\s\S]*?<\/h1>\s*/i, '');
+    const borrador = /^<!--\s*borrador\s*-->/m.test(html);
+    const limpio = html.replace(/^<!--\s*borrador\s*-->\s*/m, '');
+    const cabecera = limpio.match(/^<!--\s*portada:.*?-->\s*/m)?.[0] || '';
+    const titulo = limpio.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.trim() || '';
+    const resto = limpio.replace(cabecera, '').replace(/<h1[^>]*>[\s\S]*?<\/h1>\s*/i, '');
 
     olvidarBorrador();
     pendientes.clear();
-    editando = { categoria: e.categoria, base: e.archivo.replace(/\.html$/, ''), cabecera, titulo: textoDe(titulo) };
     $('titulo').value = textoDe(titulo);
     $('fecha').value = e.archivo.slice(0, 10);
     $('categoria').value = e.categoria;
-    $('fecha').disabled = true; // cambiarlas cambiaría la dirección, que Google ya tiene
-    $('categoria').disabled = true;
     cuerpo.innerHTML = resto;
     for (const img of cuerpo.querySelectorAll('img')) {
       const src = img.getAttribute('src') || '';
@@ -491,9 +524,7 @@ async function editar(e) {
       img.src = srcParaVer(src, e.categoria);
       img.removeAttribute('srcset');
     }
-    $('editandoTitulo').textContent = editando.titulo;
-    $('editando').hidden = false;
-    refrescarRuta();
+    marcarEditando({ categoria: e.categoria, base: e.archivo.replace(/\.html$/, ''), cabecera, titulo: textoDe(titulo), borrador });
     estado('');
     $('editor').scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
@@ -524,10 +555,16 @@ function pintarLista() {
   const busca = $('buscar').value.trim().toLowerCase();
   const lista = $('entradas');
   lista.replaceChildren();
-  const vistas = entradas.filter((e) => !busca || textoDe(e.titulo).toLowerCase().includes(busca) || e.archivo.includes(busca));
+  // Los borradores, arriba.
+  const vistas = entradas
+    .filter((e) => !busca || textoDe(e.titulo).toLowerCase().includes(busca) || e.archivo.includes(busca))
+    .sort((a, b) => Boolean(b.borrador) - Boolean(a.borrador));
   for (const e of vistas.slice(0, busca ? 100 : 15)) {
     const fila = document.createElement('li');
-    const enlace = Object.assign(document.createElement('a'), { href: e.url, target: '_blank', rel: 'noopener', textContent: textoDe(e.titulo) });
+    // Un borrador no está en la web: sin enlace.
+    const enlace = e.borrador
+      ? Object.assign(document.createElement('span'), { className: 'escritorio__titulo', textContent: `${textoDe(e.titulo)} · borrador` })
+      : Object.assign(document.createElement('a'), { href: e.url, target: '_blank', rel: 'noopener', textContent: textoDe(e.titulo) });
     const fecha = Object.assign(document.createElement('span'), { className: 'escritorio__fecha', textContent: e.archivo.slice(0, 10) });
     const editarBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'escritorio__secundario', textContent: 'corregir' });
     const borrarBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'escritorio__secundario', textContent: 'borrar' });
@@ -536,7 +573,7 @@ function pintarLista() {
     fila.append(fecha, enlace, editarBtn, borrarBtn);
     lista.append(fila);
   }
-  $('masEntradas').hidden = busca || vistas.length <= 15;
+  $('masEntradas').hidden = Boolean(busca) || vistas.length <= 15;
 }
 
 async function cargarLista() {

@@ -169,10 +169,11 @@ async function publicar(req, env) {
     const { commit, leer } = github(env);
     const existe = (await leer(`${carpeta}/${entrada[0].nombre}`)) !== null;
     if (existe && !reemplazar) return texto('existe', 409);
-    const titulo = tituloDe(new TextDecoder().decode(Uint8Array.from(atob(entrada[0].base64), (c) => c.charCodeAt(0))), entrada[0].nombre);
+    const html = new TextDecoder().decode(Uint8Array.from(atob(entrada[0].base64), (c) => c.charCodeAt(0)));
+    const titulo = tituloDe(html, entrada[0].nombre);
     await commit(
       ficheros.map((f) => ({ path: `${carpeta}/${f.nombre}`, base64: f.base64 })),
-      `${existe ? 'Corrige' : 'Nueva entrada'}: ${titulo}`,
+      `${/^<!--\s*borrador\s*-->/m.test(html) ? 'Borrador' : existe ? 'Corrige' : 'Nueva entrada'}: ${titulo}`,
     );
   } catch (err) {
     return texto(`No se ha podido publicar: ${err.message}.`, 502);

@@ -85,6 +85,10 @@ async function leerEntradas() {
 
       let html = await readFile(join(raiz, carpeta.name, fichero), 'utf8');
 
+      // Un borrador (lo guarda /escribir/) no se publica: solo sale en su lista.
+      const borrador = /^<!--\s*borrador\s*-->/m.test(html);
+      html = html.replace(/^<!--\s*borrador\s*-->\s*/m, '');
+
       const portada = html.match(/^<!--\s*portada:\s*(.+?)\s*-->/m)?.[1] || null;
       const titulo = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.trim();
       if (!titulo) fail(`posts/${carpeta.name}/${fichero}: falta el título, la primera línea <h1>Título</h1>`);
@@ -102,6 +106,7 @@ async function leerEntradas() {
 
       entradas.push({
         slug,
+        borrador,
         categoria: carpeta.name,
         titulo,
         fecha: `${año}-${mes}-${dia}`,
@@ -128,7 +133,8 @@ function resumir(html, largo = 220) {
   return texto.length > largo ? `${texto.slice(0, largo).trimEnd()}…` : texto;
 }
 
-const posts = await leerEntradas();
+const todas = await leerEntradas();
+const posts = todas.filter((p) => !p.borrador);
 
 /* Las fotos están en assets/img/ en WebP, una sola versión. Las miniaturas
    (640 px, para el listado y las galerías) y las imágenes para compartir
@@ -807,7 +813,7 @@ async function main() {
   // La lista de «Tus entradas» de /escribir/ (para editar o borrar): lo mismo que se ve en el blog.
   await writeFile(
     join(OUT, 'escribir', 'entradas.json'),
-    JSON.stringify(posts.map((p) => ({ categoria: p.categoria, archivo: `${p.fecha}_${p.slug}.html`, titulo: p.titulo, url: p.permalink }))),
+    JSON.stringify(todas.map((p) => ({ categoria: p.categoria, archivo: `${p.fecha}_${p.slug}.html`, titulo: p.titulo, url: p.permalink, ...(p.borrador && { borrador: true }) }))),
   );
   await writeFile(join(OUT, 'sitemap.xml'), sitemap(paginas.map((p) => p.url)));
   await writeFile(

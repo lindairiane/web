@@ -38,7 +38,7 @@
 <!-- Editor -->
 <main class="escritorio__caja" id="editor" hidden>
   <p class="escritorio__editando" id="editando" hidden>
-    Corrigiendo «<span id="editandoTitulo"></span>». Publicar la guarda encima.
+    <span id="editandoQue">Corrigiendo</span> «<span id="editandoTitulo"></span>». <span id="editandoAyuda"></span>
     <button class="escritorio__secundario" type="button" id="nueva">Escribir una nueva</button>
   </p>
 
@@ -70,6 +70,7 @@
 
   <div class="escritorio__pie">
     <button class="boton" type="button" id="publicar">Publicar</button>
+    <button class="escritorio__secundario" type="button" id="guardarBorrador" hidden>Guardar borrador</button>
     <button class="escritorio__secundario" type="button" id="descargar">Guardar</button>
     <a class="boton" id="subir" href="#" target="_blank" rel="noopener" hidden>Subirlos a la web</a>
     <p class="escritorio__estado" id="estado"></p>
