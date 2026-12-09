@@ -22,9 +22,13 @@ export default {
     if (url.pathname === '/api/entrar' && post) return entrar(request, env);
     if (url.pathname === '/api/sesion') return texto('', (await dentro(request, env)) ? 200 : 401);
     if (url.pathname === '/api/salir' && post) return new Response(null, { status: 204, headers: { 'set-cookie': cookie('', 0) } });
-    if (url.pathname === '/api/publicar' && post) {
-      if (!deAqui(request) || !(await dentro(request, env))) return texto('Tienes que volver a entrar con la contraseña.', 401);
-      return publicar(request, env);
+    if (['/api/publicar', '/api/entrada', '/api/borrar'].includes(url.pathname)) {
+      // Leer una entrada es GET; lo que escribe, POST y desde la propia web.
+      if ((post && !deAqui(request)) || !(await dentro(request, env))) return texto('Tienes que volver a entrar con la contraseña.', 401);
+      if (!env.GITHUB_TOKEN) return texto('Falta la clave de GitHub en Cloudflare (el secret GITHUB_TOKEN): avisa a Manu.', 500);
+      if (url.pathname === '/api/entrada') return leerEntrada(url, env);
+      if (!post) return texto('Método no permitido', 405);
+      return url.pathname === '/api/publicar' ? publicar(request, env) : borrar(request, env);
     }
 
     return env.ASSETS.fetch(request);
@@ -84,22 +88,15 @@ async function entrar(req, env) {
 }
 
 /* ---------------------------------------------------------------
-   Publicar: la entrada y sus fotos, en un único commit en posts/<categoría>/
-   del repo de Linda. Workers Builds reconstruye la web sola.
+   /escribir/: leer, publicar (nueva o encima de una que ya está) y borrar
+   entradas de posts/<categoría>/ del repo de Linda, cada cosa en un único
+   commit. Workers Builds reconstruye la web sola.
    --------------------------------------------------------------- */
 const NOMBRE = /^\d{4}-\d{2}-\d{2}_[a-z0-9-]+(?:\.html|-\d+\.webp)$/;
+const ENTRADA = /^\d{4}-\d{2}-\d{2}_[a-z0-9-]+\.html$/;
+const CATEGORIA = /^[a-z0-9-]+$/;
 
-async function publicar(req, env) {
-  if (!env.GITHUB_TOKEN) return texto('Falta la clave de GitHub en Cloudflare (el secret GITHUB_TOKEN): avisa a Manu.', 500);
-
-  const { categoria, ficheros, reemplazar } = await req.json().catch(() => ({}));
-  if (!/^[a-z0-9-]+$/.test(categoria || '')) return texto('Falta la categoría.', 400);
-  if (!Array.isArray(ficheros) || !ficheros.length || ficheros.some((f) => !NOMBRE.test(f?.nombre || '') || typeof f.base64 !== 'string')) {
-    return texto('La entrada no ha llegado bien. Prueba otra vez.', 400);
-  }
-  const entrada = ficheros.filter((f) => f.nombre.endsWith('.html'));
-  if (entrada.length !== 1) return texto('La entrada no ha llegado bien. Prueba otra vez.', 400);
-
+function github(env) {
   const gh = (ruta, opciones = {}) =>
     fetch(`https://api.github.com/repos/${env.REPO}${ruta}`, {
       ...opciones,
@@ -118,31 +115,93 @@ async function publicar(req, env) {
     }
     return res.json();
   };
-
-  const carpeta = `posts/${categoria}`;
-  try {
-    const existe = (await gh(`/contents/${carpeta}/${entrada[0].nombre}?ref=${env.RAMA}`)).ok;
-    if (existe && !reemplazar) return texto('existe', 409);
-
+  // Un commit con varios cambios: { path, base64 } escribe y { path, borrar: true } quita.
+  const commit = async (cambios, mensaje) => {
     const ref = await pedir(`/git/ref/heads/${env.RAMA}`);
     const padre = await pedir(`/git/commits/${ref.object.sha}`);
     const arbol = [];
-    for (const f of ficheros) {
-      const blob = await pedir('/git/blobs', { method: 'POST', body: JSON.stringify({ content: f.base64, encoding: 'base64' }) });
-      arbol.push({ path: `${carpeta}/${f.nombre}`, mode: '100644', type: 'blob', sha: blob.sha });
+    for (const c of cambios) {
+      const sha = c.borrar
+        ? null
+        : (await pedir('/git/blobs', { method: 'POST', body: JSON.stringify({ content: c.base64, encoding: 'base64' }) })).sha;
+      arbol.push({ path: c.path, mode: '100644', type: 'blob', sha });
     }
     const nuevo = await pedir('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: padre.tree.sha, tree: arbol }) });
-    const titulo = new TextDecoder().decode(Uint8Array.from(atob(entrada[0].base64), (c) => c.charCodeAt(0)))
-      .match(/<h1>([\s\S]*?)<\/h1>/)?.[1] || entrada[0].nombre;
-    const commit = await pedir('/git/commits', {
-      method: 'POST',
-      body: JSON.stringify({ message: `${existe ? 'Corrige' : 'Nueva entrada'}: ${titulo}`, tree: nuevo.sha, parents: [ref.object.sha] }),
-    });
-    await pedir(`/git/refs/heads/${env.RAMA}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha }) });
+    const hecho = await pedir('/git/commits', { method: 'POST', body: JSON.stringify({ message: mensaje, tree: nuevo.sha, parents: [ref.object.sha] }) });
+    await pedir(`/git/refs/heads/${env.RAMA}`, { method: 'PATCH', body: JSON.stringify({ sha: hecho.sha }) });
+  };
+  // El texto de un fichero tal como está en GitHub, o null si no existe.
+  const leer = async (path) => {
+    const res = await gh(`/contents/${path}?ref=${env.RAMA}`, { headers: { accept: 'application/vnd.github.raw' } });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`GitHub ha dicho ${res.status}`);
+    return res.text();
+  };
+  return { commit, leer };
+}
+
+const tituloDe = (html, otro) => html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.trim() || otro;
+
+async function leerEntrada(url, env) {
+  const categoria = url.searchParams.get('categoria') || '';
+  const archivo = url.searchParams.get('archivo') || '';
+  if (!CATEGORIA.test(categoria) || !ENTRADA.test(archivo)) return texto('Esa entrada no existe.', 400);
+  try {
+    const html = await github(env).leer(`posts/${categoria}/${archivo}`);
+    if (html === null) return texto('Esa entrada ya no está (¿la has borrado?).', 404);
+    return new Response(JSON.stringify({ html }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  } catch (err) {
+    return texto(`No he podido abrirla: ${err.message}.`, 502);
+  }
+}
+
+async function publicar(req, env) {
+  const { categoria, ficheros, reemplazar } = await req.json().catch(() => ({}));
+  if (!CATEGORIA.test(categoria || '')) return texto('Falta la categoría.', 400);
+  if (!Array.isArray(ficheros) || !ficheros.length || ficheros.some((f) => !NOMBRE.test(f?.nombre || '') || typeof f.base64 !== 'string')) {
+    return texto('La entrada no ha llegado bien. Prueba otra vez.', 400);
+  }
+  const entrada = ficheros.filter((f) => f.nombre.endsWith('.html'));
+  if (entrada.length !== 1) return texto('La entrada no ha llegado bien. Prueba otra vez.', 400);
+
+  const carpeta = `posts/${categoria}`;
+  try {
+    const { commit, leer } = github(env);
+    const existe = (await leer(`${carpeta}/${entrada[0].nombre}`)) !== null;
+    if (existe && !reemplazar) return texto('existe', 409);
+    const titulo = tituloDe(new TextDecoder().decode(Uint8Array.from(atob(entrada[0].base64), (c) => c.charCodeAt(0))), entrada[0].nombre);
+    await commit(
+      ficheros.map((f) => ({ path: `${carpeta}/${f.nombre}`, base64: f.base64 })),
+      `${existe ? 'Corrige' : 'Nueva entrada'}: ${titulo}`,
+    );
   } catch (err) {
     return texto(`No se ha podido publicar: ${err.message}.`, 502);
   }
   return texto('Publicado. En unos minutos estará en la web.', 200);
+}
+
+// Borra la entrada y sus fotos de al lado (las que nombra: <fecha>_<slug>-N.webp).
+// Las de las entradas del WordPress, en assets/img/, se quedan: alguna sale también en las galerías.
+// Nada se pierde del todo: está en el historial de GitHub.
+async function borrar(req, env) {
+  const { categoria, archivo } = await req.json().catch(() => ({}));
+  if (!CATEGORIA.test(categoria || '') || !ENTRADA.test(archivo || '')) return texto('Esa entrada no existe.', 400);
+  const carpeta = `posts/${categoria}`;
+  try {
+    const { commit, leer } = github(env);
+    const html = await leer(`${carpeta}/${archivo}`);
+    if (html === null) return texto('Esa entrada ya no está.', 404);
+    const base = archivo.replace(/\.html$/, '');
+    const fotos = [...new Set([...html.matchAll(/\bsrc="([^"/:]+\.webp)"/gi)].map((m) => m[1]))]
+      .filter((f) => f.startsWith(`${base}-`) && NOMBRE.test(f));
+    await commit(
+      [archivo, ...fotos].map((f) => ({ path: `${carpeta}/${f}`, borrar: true })),
+      `Borra: ${tituloDe(html, archivo)}`,
+    );
+  } catch (err) {
+    return texto(`No se ha podido borrar: ${err.message}.`, 502);
+  }
+  return texto('Borrada. En unos minutos deja de verse en la web.', 200);
 }
 
 const texto = (mensaje, estado) =>

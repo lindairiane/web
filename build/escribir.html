@@ -37,6 +37,11 @@
 
 <!-- Editor -->
 <main class="escritorio__caja" id="editor" hidden>
+  <p class="escritorio__editando" id="editando" hidden>
+    Corrigiendo «<span id="editandoTitulo"></span>». Publicar la guarda encima.
+    <button class="escritorio__secundario" type="button" id="nueva">Escribir una nueva</button>
+  </p>
+
   <div class="escritorio__meta">
     <div class="campo">
       <label for="titulo">Título</label>
@@ -75,6 +80,18 @@
     <p><code id="ruta">…</code></p>
   </details>
 </main>
+
+<!-- Tus entradas: solo con contraseña (corregir y borrar van por el Worker) -->
+<section class="escritorio__caja" id="lista" hidden>
+  <h2>Tus entradas</h2>
+  <div class="campo">
+    <label for="buscar">Buscar</label>
+    <input id="buscar" type="search" placeholder="Una palabra del título">
+  </div>
+  <ul class="escritorio__entradas" id="entradas"></ul>
+  <p class="escritorio__ayuda" id="masEntradas" hidden>Salen las últimas. Para una más antigua, búscala.</p>
+  <p class="escritorio__ayuda">Una recién publicada tarda unos minutos en salir aquí.</p>
+</section>
 
 <script>window.CONFIG = { repo: '{{repo}}', rama: '{{rama}}', web: '{{web}}' };</script>
 <script src="../assets/escribir.js" type="module"></script>

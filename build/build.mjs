@@ -6,6 +6,7 @@
    compartir; sin ella se publica igual y avisa.
    Uso: node build/build.mjs (npm run build) */
 
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile, readFile, cp, rm, readdir, stat } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -653,6 +654,8 @@ function paginasCategorias() {
 
 // El editor: una página aparte, fuera del sitemap y con noindex. No se enlaza
 // desde ningún sitio; Linda entra escribiendo la dirección.
+const huella = async (f) => createHash('sha1').update(await readFile(f)).digest('hex').slice(0, 8);
+
 async function paginaEscribir() {
   const opciones = Object.entries(site.categories)
     .map(([slug, nombre]) => `<option value="${esc(slug)}">${esc(nombre)}</option>`)
@@ -663,7 +666,10 @@ async function paginaEscribir() {
     .replace('{{rama}}', esc(site.branch))
     .replace('{{web}}', esc(site.url.replace(/\/$/, '')))
     .replace('{{favicon}}', ruta(site.faviconUrl, '../'))
-    .replace('{{categorias}}', opciones);
+    .replace('{{categorias}}', opciones)
+    // ?v= con el contenido: si cambia el editor, nadie se queda con el viejo en caché.
+    .replace('../assets/escribir.js', `../assets/escribir.js?v=${await huella(join(ROOT, 'js', 'escribir.js'))}`)
+    .replace('../assets/escribir.css', `../assets/escribir.css?v=${await huella(join(ROOT, 'css', 'escribir.css'))}`);
 
   return { url: '/escribir/', html };
 }
@@ -798,6 +804,11 @@ async function main() {
   await writeFile(join(OUT, 'assets', 'styles.css'), `${fuentes}\n${estilos}`);
 
   await writeFile(join(OUT, 'feed.xml'), feed());
+  // La lista de «Tus entradas» de /escribir/ (para editar o borrar): lo mismo que se ve en el blog.
+  await writeFile(
+    join(OUT, 'escribir', 'entradas.json'),
+    JSON.stringify(posts.map((p) => ({ categoria: p.categoria, archivo: `${p.fecha}_${p.slug}.html`, titulo: p.titulo, url: p.permalink }))),
+  );
   await writeFile(join(OUT, 'sitemap.xml'), sitemap(paginas.map((p) => p.url)));
   await writeFile(
     join(OUT, 'robots.txt'),

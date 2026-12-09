@@ -6,7 +6,9 @@
    - sin contraseña, como en El mundo de las Jordis: «Guardar» descarga la entrada
      y sus fotos, ya con su nombre, y se suben juntas a posts/<categoría>/
      desde la página de GitHub que se abre con el enlace.
-   Las fotos van al lado de la entrada: 2026-12-09_titulo-1.webp. */
+   Las fotos van al lado de la entrada: 2026-12-09_titulo-1.webp.
+   Con contraseña, además, «Tus entradas»: abrir una ya publicada para
+   corregirla (se guarda encima, con la misma dirección) o borrarla. */
 
 const { repo, rama, web } = window.CONFIG;
 
@@ -80,6 +82,7 @@ function abrirEditor(conClave) {
   $('fecha').value = hoy();
   refrescarRuta();
   recuperarBorrador();
+  if (conClave) cargarLista();
 }
 
 $('sinClave').addEventListener('click', () => abrirEditor(false));
@@ -206,6 +209,7 @@ $('ficheroFoto').addEventListener('change', async (e) => {
 const BORRADOR = 'li-borrador';
 
 function guardarBorrador() {
+  if (editando) return; // lo que se corrige ya está publicado: no hace falta borrador
   try {
     localStorage.setItem(
       BORRADOR,
@@ -284,11 +288,15 @@ function estado(mensaje, error = false) {
 }
 
 // Nombre de cada foto, en el orden en que salen: 2026-12-09_titulo-1.webp…
+// Al corregir, las nuevas siguen detrás de las que ya tenía (-3 si había -1 y -2).
 function nombresDeFotos(base) {
   const nombres = new Map(); // url temporal → nombre
+  const ya = [...cuerpo.querySelectorAll('img[data-src]')]
+    .map((img) => Number(img.dataset.src.match(/-(\d+)\.webp$/)?.[1] || 0));
+  const desde = Math.max(0, ...ya);
   for (const img of cuerpo.querySelectorAll('img')) {
     const src = img.getAttribute('src');
-    if (pendientes.has(src) && !nombres.has(src)) nombres.set(src, `${base}-${nombres.size + 1}.webp`);
+    if (pendientes.has(src) && !nombres.has(src)) nombres.set(src, `${base}-${desde + nombres.size + 1}.webp`);
   }
   return nombres;
 }
@@ -298,9 +306,11 @@ function cuerpoLimpio(nombres) {
   const copia = cuerpo.cloneNode(true);
 
   copia.querySelectorAll('*').forEach((el) => {
+    // Los div sin nada los crea el navegador al dar a Intro; los de las entradas viejas se quedan.
+    const suelto = el.tagName === 'DIV' && !el.attributes.length;
     el.removeAttribute('style');
     el.removeAttribute('class');
-    if (el.tagName === 'DIV') {
+    if (suelto) {
       const p = document.createElement('p');
       p.innerHTML = el.innerHTML;
       el.replaceWith(p);
@@ -309,10 +319,15 @@ function cuerpoLimpio(nombres) {
     if (el.tagName === 'I') el.replaceWith(Object.assign(document.createElement('em'), { innerHTML: el.innerHTML }));
   });
 
-  // Las fotos apuntan todavía al blob temporal: a su nombre, al lado de la entrada.
+  // Las fotos nuevas apuntan todavía al blob temporal: a su nombre, al lado de la entrada.
+  // Las que ya tenía, a su src de siempre (el que se ve en el editor es otro).
   copia.querySelectorAll('img').forEach((img) => {
     const nombre = nombres.get(img.getAttribute('src'));
     if (nombre) img.setAttribute('src', nombre);
+    if (img.dataset.src) {
+      img.setAttribute('src', img.dataset.src);
+      img.removeAttribute('data-src');
+    }
   });
 
   // Texto suelto sin envolver → párrafo.
@@ -327,7 +342,8 @@ function cuerpoLimpio(nombres) {
 }
 
 function refrescarRuta() {
-  const slug = slugificar($('titulo').value) || 'sin-titulo';
+  // Al corregir, la dirección no cambia aunque cambie el título.
+  const slug = editando ? editando.base.slice(11) : slugificar($('titulo').value) || 'sin-titulo';
   const fecha = $('fecha').value || hoy();
   $('ruta').textContent = `${web}/${fecha.slice(0, 4)}/${fecha.slice(5, 7)}/${fecha.slice(8, 10)}/${slug}/`;
 }
@@ -338,10 +354,11 @@ $('fecha').addEventListener('change', refrescarRuta);
 // La entrada y sus fotos, ya con el nombre que tienen que tener.
 function ficherosDeLaEntrada() {
   const titulo = $('titulo').value.trim();
-  const base = `${$('fecha').value || hoy()}_${slugificar(titulo)}`;
+  const base = editando?.base || `${$('fecha').value || hoy()}_${slugificar(titulo)}`;
   const nombres = nombresDeFotos(base);
+  const cabecera = editando?.cabecera || '';
   return [
-    { nombre: `${base}.html`, blob: new Blob([`<h1>${titulo}</h1>\n\n${cuerpoLimpio(nombres)}\n`], { type: 'text/html' }) },
+    { nombre: `${base}.html`, blob: new Blob([`${cabecera}<h1>${titulo}</h1>\n\n${cuerpoLimpio(nombres)}\n`], { type: 'text/html' }) },
     ...[...nombres].map(([src, nombre]) => ({ nombre, blob: pendientes.get(src) })),
   ];
 }
@@ -394,14 +411,12 @@ $('publicar').addEventListener('click', async () => {
       ficheros.push({ nombre: f.nombre, base64: bytesABase64(await f.blob.arrayBuffer()) });
     }
     estado('Subiendo…');
-    if (!(await enviar($('categoria').value, ficheros, false))) return estado('');
+    // Al corregir ya se sabe que existe: se guarda encima sin preguntar.
+    if (!(await enviar($('categoria').value, ficheros, Boolean(editando)))) return estado('');
 
+    if (!editando) olvidarBorrador();
+    empezarNueva();
     estado('Publicado. En unos minutos estará en la web.');
-    $('titulo').value = '';
-    cuerpo.innerHTML = '';
-    pendientes.clear();
-    olvidarBorrador();
-    refrescarRuta();
   } catch (err) {
     // El mensaje ya dice qué pasa; lo escrito sigue ahí, y «Guardar» siempre funciona.
     estado(`${err.message} No cierres la pestaña: puedes darle a «Guardar».`, true);
@@ -409,3 +424,129 @@ $('publicar').addEventListener('click', async () => {
     boton.disabled = false;
   }
 });
+
+/* ---------------------------------------------------------------
+   Tus entradas: corregir o borrar una ya publicada (solo con contraseña).
+   La lista sale de /escribir/entradas.json, que hace el build: una recién
+   publicada tarda unos minutos en salir en ella, como en el blog.
+   --------------------------------------------------------------- */
+let editando = null; // { categoria, base, cabecera, titulo }
+let entradas = [];
+
+// Lo que se ve en el editor: la foto publicada (el src de la entrada se guarda en data-src).
+function srcParaVer(src, categoria) {
+  if (!/[/:]/.test(src)) return `/posts/${categoria}/${src}`; // las nuevas, al lado de la entrada
+  let rel = src.replace(/^https?:\/\/[^/]+/, '').replace(/^\//, '').replace(/^assets\/img\//, '');
+  const i = rel.indexOf('/uploads/');
+  if (i === -1 && /^https?:/.test(src)) return src;
+  if (i !== -1) rel = rel.slice(i + '/uploads/'.length);
+  return `/assets/img/${rel.replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]{3,4}$)/i, '').replace(/(\.thumb)?\.(webp|jpe?g|png|gif)$/i, '')}.webp`;
+}
+
+const textoDe = (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent;
+
+function empezarNueva() {
+  editando = null;
+  $('titulo').value = '';
+  cuerpo.innerHTML = '';
+  pendientes.clear();
+  $('fecha').disabled = false;
+  $('categoria').disabled = false;
+  $('fecha').value = hoy();
+  $('editando').hidden = true;
+  refrescarRuta();
+}
+
+$('nueva').addEventListener('click', () => {
+  if (pendientes.size && !confirm('Las fotos nuevas que no has publicado se pierden. ¿Sigo?')) return;
+  empezarNueva();
+  estado('');
+});
+
+async function editar(e) {
+  const hayAlgo = cuerpo.textContent.trim() || cuerpo.querySelector('img');
+  if (hayAlgo && !confirm('Lo que tienes en el editor sin publicar se pierde. ¿Abro esta entrada?')) return;
+  estado('Abriendo…');
+  try {
+    const res = await fetch(`/api/entrada?categoria=${encodeURIComponent(e.categoria)}&archivo=${encodeURIComponent(e.archivo)}`);
+    if (!res.ok) throw new Error(await mensajeDe(res));
+    const { html } = await res.json();
+
+    const cabecera = html.match(/^<!--\s*portada:.*?-->\s*/m)?.[0] || '';
+    const titulo = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.trim() || '';
+    const resto = html.replace(cabecera, '').replace(/<h1[^>]*>[\s\S]*?<\/h1>\s*/i, '');
+
+    olvidarBorrador();
+    pendientes.clear();
+    editando = { categoria: e.categoria, base: e.archivo.replace(/\.html$/, ''), cabecera, titulo: textoDe(titulo) };
+    $('titulo').value = textoDe(titulo);
+    $('fecha').value = e.archivo.slice(0, 10);
+    $('categoria').value = e.categoria;
+    $('fecha').disabled = true; // cambiarlas cambiaría la dirección, que Google ya tiene
+    $('categoria').disabled = true;
+    cuerpo.innerHTML = resto;
+    for (const img of cuerpo.querySelectorAll('img')) {
+      const src = img.getAttribute('src') || '';
+      img.dataset.src = src;
+      img.src = srcParaVer(src, e.categoria);
+      img.removeAttribute('srcset');
+    }
+    $('editandoTitulo').textContent = editando.titulo;
+    $('editando').hidden = false;
+    refrescarRuta();
+    estado('');
+    $('editor').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    estado(`No he podido abrirla: ${err.message}`, true);
+  }
+}
+
+async function borrarEntrada(e, fila) {
+  if (!confirm(`¿Borro «${textoDe(e.titulo)}»? Deja de verse en la web. Si te equivocas, Manu la recupera.`)) return;
+  estado('Borrando…');
+  try {
+    const res = await fetch('/api/borrar', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ categoria: e.categoria, archivo: e.archivo }),
+    });
+    if (!res.ok) throw new Error(await mensajeDe(res));
+    entradas = entradas.filter((x) => x !== e);
+    fila.remove();
+    if (editando?.base === e.archivo.replace(/\.html$/, '')) empezarNueva();
+    estado(await mensajeDe(res));
+  } catch (err) {
+    estado(`No he podido borrarla: ${err.message}`, true);
+  }
+}
+
+function pintarLista() {
+  const busca = $('buscar').value.trim().toLowerCase();
+  const lista = $('entradas');
+  lista.replaceChildren();
+  const vistas = entradas.filter((e) => !busca || textoDe(e.titulo).toLowerCase().includes(busca) || e.archivo.includes(busca));
+  for (const e of vistas.slice(0, busca ? 100 : 15)) {
+    const fila = document.createElement('li');
+    const enlace = Object.assign(document.createElement('a'), { href: e.url, target: '_blank', rel: 'noopener', textContent: textoDe(e.titulo) });
+    const fecha = Object.assign(document.createElement('span'), { className: 'escritorio__fecha', textContent: e.archivo.slice(0, 10) });
+    const editarBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'escritorio__secundario', textContent: 'corregir' });
+    const borrarBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'escritorio__secundario', textContent: 'borrar' });
+    editarBtn.addEventListener('click', () => editar(e));
+    borrarBtn.addEventListener('click', () => borrarEntrada(e, fila));
+    fila.append(fecha, enlace, editarBtn, borrarBtn);
+    lista.append(fila);
+  }
+  $('masEntradas').hidden = busca || vistas.length <= 15;
+}
+
+async function cargarLista() {
+  try {
+    entradas = await (await fetch('entradas.json', { cache: 'no-store' })).json();
+    $('lista').hidden = false;
+    pintarLista();
+  } catch {
+    /* sin lista: se sigue pudiendo escribir */
+  }
+}
+
+$('buscar').addEventListener('input', pintarLista);

@@ -190,3 +190,36 @@
 .escritorio__borrador p {
   margin-top: 0.75rem;
 }
+
+/* Corrigiendo una entrada ya publicada */
+.escritorio__editando {
+  padding: 0.75rem 1rem;
+  border-left: 2px solid var(--tinta);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+/* Tus entradas: fecha · título · corregir · borrar */
+.escritorio__entradas {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+}
+
+.escritorio__entradas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.escritorio__entradas a {
+  flex: 1 1 14rem;
+  color: var(--tinta);
+}
+
+.escritorio__fecha {
+  color: var(--tinta-2);
+  font-variant-numeric: tabular-nums;
+}
