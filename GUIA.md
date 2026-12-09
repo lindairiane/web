@@ -15,7 +15,7 @@ Para escribir tienes tu propia página de escribir.
 lindaporn.com/escribir/
 ```
 
-Guárdalo en favoritos. La primera vez te pedirá tu clave; luego ya no.
+Guárdalo en favoritos. Dale a **Escribir sin clave**.
 
 **2.** Rellena arriba: **título**, **fecha** (sale la de hoy) y **categoría**.
 
@@ -30,12 +30,27 @@ lo que dice, sin los colores ni las letras raras de donde venga.
 **4.** Para meter una foto: botón **foto**, la eliges y se coloca sola.
 
 Puedes meter todas las que quieras. Se preparan solas para que la web no pese
-—no hace falta que las reduzcas antes— y funciona igual desde el móvil.
+(también las del iPhone): no hace falta que las reduzcas antes.
 
-**5.** Botón **Publicar**.
+**5.** Botón **Guardar**. Se bajan a tu carpeta de Descargas la entrada y sus
+fotos, ya con su nombre puesto: no les cambies el nombre.
 
-Tarda un minuto en verse en la web. Si actualizas y no está, espera un poco más
-y vuelve a actualizar.
+Si el navegador pregunta si deja descargar varios archivos, dile que sí.
+
+**6.** Botón **Subirlos a la web**. Se abre GitHub, ya en la carpeta buena
+(la primera vez, entra con tu cuenta). Arrastra ahí **todos** los archivos que
+acabas de guardar, juntos, y dale al botón verde **Commit changes**.
+
+Desde el móvil: en vez de arrastrar, **choose your files** y los eliges.
+
+**7.** En un par de minutos está en la web. Si actualizas y no está, espera un
+poco más y vuelve a actualizar.
+
+### Con clave, un paso menos
+
+Si tienes una clave de publicación (te la hacemos juntas), en vez de **Escribir
+sin clave** la pegas y das a **Entrar**. Entonces sale el botón **Publicar**,
+que hace los pasos 5 y 6 él solo. Sin clave se llega a lo mismo.
 
 ---
 
@@ -46,7 +61,20 @@ se va la luz o te llaman por teléfono, al volver a entrar te lo encuentras
 donde lo dejaste.
 
 Las **fotos** son la excepción: esas hay que volver a ponerlas. Por eso, si
-sales con fotos puestas sin publicar, el navegador te pregunta si estás segura.
+sales con fotos puestas sin guardar, el navegador te pregunta si estás segura.
+
+---
+
+## ¿Se ha publicado?
+
+En GitHub, en la página de tu web (`github.com/lindairiane/web`), al lado de lo
+último que has subido sale una bolita:
+
+- **amarilla**: se está publicando. Un minuto.
+- **verde ✓**: ya está en la web.
+- **cruz roja ✗**: no se ha publicado, y la web sigue como estaba. Casi siempre
+  es que falta una foto (la has dejado sin subir): súbela a la misma carpeta y
+  se arregla sola. Si no, avisa a Manu.
 
 ---
 
@@ -54,24 +82,30 @@ sales con fotos puestas sin publicar, el navegador te pregunta si estás segura.
 
 **«La entrada está vacía»** → te has dejado el texto o el título.
 
-**«Ya hay una entrada con ese título y esa fecha»** → o la escribiste antes, o
-le has puesto el mismo título que a otra del mismo día. Si dices que sí,
+**«No he podido usar la foto»** → recarga la página y vuelve a ponerla. Si
+sigue sin querer, guárdala como JPG y prueba con esa.
+
+**Con clave: «Ya hay una entrada con ese título y esa fecha»** → o la escribiste
+antes, o le has puesto el mismo título que a otra del mismo día. Si dices que sí,
 reemplaza la anterior.
 
-**«No se ha podido publicar»** → normalmente es que se ha ido internet.
-Inténtalo otra vez. **No cierres la pestaña**: mientras no la cierres, lo que
-has escrito sigue ahí.
-
-**Se ha caducado la clave** → te lo dirá al entrar. Avisa a Manu y te da una nueva.
+**Con clave: «No se ha podido publicar»** o **se ha caducado la clave** → no
+cierres la pestaña: dale a **Guardar** y súbela como en el paso 6.
 
 ---
 
-## Corregir algo ya publicado
+## Corregir o borrar algo ya publicado
 
-Por ahora, escribes la entrada otra vez con el mismo título y la misma fecha, y
-cuando pregunte si la reemplazas, dices que sí.
+Las entradas están en GitHub, en `posts/`, cada una en la carpeta de su
+categoría y con la fecha delante del nombre.
 
-Si es solo una errata pequeña, dile a Manu.
+- **Corregir**: abres la entrada, el **lápiz** arriba a la derecha, cambias el
+  texto (lo que hay entre `<p>` y `</p>` es cada párrafo) y **Commit changes**.
+- **Borrar**: abres la entrada, los **tres puntos** arriba a la derecha →
+  **Delete file** → **Commit changes**. Sus fotos son los archivos con el mismo
+  nombre y `-1`, `-2`… al final: bórralas igual.
+
+Nada se pierde del todo: si te equivocas, Manu lo recupera.
 
 ---
 

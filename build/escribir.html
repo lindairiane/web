@@ -30,6 +30,10 @@
   </div>
   <p><button class="boton" type="button" id="entrar">Entrar</button></p>
   <p class="escritorio__error" id="errorPuerta" hidden></p>
+  <p class="escritorio__ayuda">
+    ¿Sin clave? <button class="escritorio__secundario" type="button" id="sinClave">Escribir sin clave</button>:
+    al acabar guardas la entrada con sus fotos y las subes a GitHub.
+  </p>
 </section>
 
 <!-- Editor -->
@@ -62,7 +66,8 @@
 
   <div class="escritorio__pie">
     <button class="boton" type="button" id="publicar">Publicar</button>
-    <button class="escritorio__secundario" type="button" id="descargar">Guardar el archivo</button>
+    <button class="escritorio__secundario" type="button" id="descargar">Guardar</button>
+    <a class="boton" id="subir" href="#" target="_blank" rel="noopener" hidden>Subirlos a la web</a>
     <p class="escritorio__estado" id="estado"></p>
   </div>
 

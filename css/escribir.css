@@ -145,6 +145,11 @@
   text-underline-offset: 0.25em;
 }
 
+/* Publicar, Subir y Cerrar sesión se esconden según se entre con clave o sin ella. */
+.escritorio [hidden] {
+  display: none !important;
+}
+
 .escritorio__secundario:hover {
   color: var(--tinta);
 }

@@ -102,7 +102,13 @@ categoría. Dentro, el primer `<h1>` es el título y el resto es el texto:
 
 <p>El primer párrafo, que además sale como resumen en el listado.</p>
 <p>Y el resto.</p>
+<img src="2026-09-01_titulo-de-la-entrada-1.webp" alt="">
 ```
+
+Las fotos de las entradas nuevas van **al lado**, en la misma carpeta, con el
+nombre de la entrada y `-1`, `-2`…; en el HTML, solo el nombre. Si falta una,
+el build para y dice cuál. Las de las entradas que vinieron del WordPress siguen
+en `assets/img/AAAA/MM/` (las URLs ya estaban indexadas): no se mueven.
 
 Nada más. Ni fechas repetidas, ni JSON, ni ids. La miniatura del listado es la
 primera imagen que aparezca en el texto; si se quiere otra, se declara arriba
@@ -114,15 +120,20 @@ y en el sitemap.
 ### …o escribirla desde el navegador
 
 En `/escribir/` hay un editor que hace todo eso solo: título, fecha, categoría,
-texto con negrita/cursiva/enlaces y fotos. Al darle a Publicar hace **un único
-commit** con la entrada y sus imágenes, y el Action reconstruye la web.
+texto con negrita/cursiva/enlaces y fotos. Dos maneras de publicar:
 
-Las fotos se convierten a WebP **en el propio navegador** (`canvas.toBlob`), a
-1800 px; la miniatura la hace el build. Funciona igual desde el móvil.
+- **Sin clave** (la de Linda, como en El mundo de las Jordis): **Guardar**
+  descarga la entrada y sus fotos, ya nombradas, y **Subirlos a la web** abre
+  `github.com/<repo>/upload/main/posts/<categoría>`, donde se arrastran juntas
+  y se hace el commit. Sin token ni VS Code: basta con su sesión de GitHub.
+- **Con clave**: **Publicar** hace **un único commit** con la entrada y sus
+  imágenes por la API de GitHub, con un *fine-grained token* que se guarda en
+  el navegador de quien escribe.
 
-No hay servidor detrás. La página habla directamente con la API de GitHub usando
-un *fine-grained token* que se guarda en el navegador de quien escribe. La página
-está en `noindex`, fuera del sitemap y no se enlaza desde ningún sitio.
+Las fotos se convierten a WebP **en el propio navegador** con el conversor de
+imgToWeb (≤ 2000 px, q85; lee HEIC y saca WebP también en Safari); la miniatura
+la hace el build. La página está en `noindex`, fuera del sitemap y no se enlaza
+desde ningún sitio.
 
 Para el token: GitHub → Settings → Developer settings → Personal access tokens →
 Fine-grained tokens. Solo este repositorio, permiso **Contents: Read and write**,
@@ -186,7 +197,7 @@ deja de funcionar.
 
 ### Puesta en marcha en la cuenta de Linda
 
-Guion paso a paso en [PUESTA-EN-MARCHA.md](PUESTA-EN-MARCHA.md).
+Guion paso a paso en [TRASPASO.md](TRASPASO.md).
 
 Las URLs de las entradas mantienen el formato `/AÑO/MES/DÍA/slug/` del
 WordPress, así que los enlaces y el posicionamiento existentes siguen

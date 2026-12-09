@@ -1,14 +1,19 @@
 /* Editor para escribir entradas del blog desde el navegador.
-   Convierte las fotos a WebP aquí mismo (canvas) y manda todo a GitHub en un
-   único commit. El Action que ya existe reconstruye la web sola.
-   Sin servidor, sin dependencias. */
+   Las fotos se convierten a WebP aquí mismo, con el conversor de imgToWeb.
+   Dos maneras de publicar:
+   - con clave (token de GitHub): un único commit con la entrada y sus fotos;
+   - sin clave, como en El mundo de las Jordis: «Guardar» descarga la entrada
+     y sus fotos, ya con su nombre, y se suben juntas a posts/<categoría>/
+     desde la página de GitHub que se abre con el enlace.
+   Las fotos van al lado de la entrada: 2026-12-09_titulo-1.webp. */
 
 const { repo, rama, web } = window.CONFIG;
 const API = `https://api.github.com/repos/${repo}`;
 const CLAVE = 'li-clave';
 
-const ANCHO_GRANDE = 1800; // la miniatura la hace el build (sharp)
-const CALIDAD = 0.8;
+// Lo de imgToWeb (receta 7). La miniatura la hace el build (sharp).
+const IMGTOWEB = 'https://meowrhino.github.io/imgToWeb/js/converter.js';
+const FOTO = { quality: 0.85, maxDimension: 2000, jpegFallback: false };
 
 const $ = (id) => document.getElementById(id);
 
@@ -65,13 +70,23 @@ async function entrar(valor) {
   } catch {
     /* navegador sin almacenamiento: valdrá solo para esta sesión */
   }
+  abrirEditor(true);
+}
+
+// conClave: publica directamente. Sin clave: solo «Guardar» y subirlo a mano.
+function abrirEditor(conClave) {
   $('puerta').hidden = true;
   $('editor').hidden = false;
-  $('salir').hidden = false;
+  $('salir').hidden = !conClave;
+  $('publicar').hidden = !conClave;
+  // Sin clave, «Guardar» es el botón principal.
+  $('descargar').className = conClave ? 'escritorio__secundario' : 'boton';
   $('fecha').value = hoy();
   refrescarRuta();
   recuperarBorrador();
 }
+
+$('sinClave').addEventListener('click', () => abrirEditor(false));
 
 $('entrar').addEventListener('click', async () => {
   const error = $('errorPuerta');
@@ -185,16 +200,7 @@ document.querySelectorAll('.escritorio__barra button').forEach((btn) => {
 /* ---------------------------------------------------------------
    Fotos: se convierten a WebP aquí, en el navegador
    --------------------------------------------------------------- */
-const pendientes = new Map(); // url temporal → { base, grande }
-
-function aWebp(bitmap, anchoMax) {
-  const escala = Math.min(1, anchoMax / bitmap.width);
-  const lienzo = document.createElement('canvas');
-  lienzo.width = Math.round(bitmap.width * escala);
-  lienzo.height = Math.round(bitmap.height * escala);
-  lienzo.getContext('2d').drawImage(bitmap, 0, 0, lienzo.width, lienzo.height);
-  return new Promise((ok) => lienzo.toBlob(ok, 'image/webp', CALIDAD));
-}
+const pendientes = new Map(); // url temporal → foto en WebP (Blob)
 
 $('ficheroFoto').addEventListener('change', async (e) => {
   const ficheros = [...e.target.files];
@@ -203,18 +209,12 @@ $('ficheroFoto').addEventListener('change', async (e) => {
   for (const fichero of ficheros) {
     estado(`Preparando ${fichero.name}…`);
     try {
-      // Algunos formatos del móvil (HEIC) no los sabe abrir el navegador.
-      const bitmap = await createImageBitmap(fichero);
-      const grande = await aWebp(bitmap, ANCHO_GRANDE);
-      bitmap.close();
-      if (!grande) throw new Error('no se ha podido convertir');
+      // También lee HEIC (las del iPhone) y saca WebP en Safari.
+      const { convertToWebp } = await import(IMGTOWEB);
+      const { blob } = await convertToWebp(fichero, FOTO);
 
-      const fecha = $('fecha').value || hoy();
-      const nombre = slugificar(fichero.name.replace(/\.[^.]+$/, '')) || 'foto';
-      const base = `assets/img/${fecha.slice(0, 4)}/${fecha.slice(5, 7)}/${nombre}-${contador()}`;
-
-      const provisional = URL.createObjectURL(grande);
-      pendientes.set(provisional, { base, grande });
+      const provisional = URL.createObjectURL(blob);
+      pendientes.set(provisional, blob);
 
       const img = document.createElement('img');
       img.src = provisional;
@@ -222,15 +222,13 @@ $('ficheroFoto').addEventListener('change', async (e) => {
       cuerpo.appendChild(img);
       cuerpo.appendChild(document.createElement('p'));
       estado('');
-    } catch {
-      estado(`No he podido usar «${fichero.name}». Prueba a guardarla como JPG.`, true);
+    } catch (err) {
+      console.warn(err);
+      estado(`No he podido usar «${fichero.name}». Prueba a guardarla como JPG, o recarga la página.`, true);
     }
   }
   guardarBorrador();
 });
-
-let n = 0;
-const contador = () => String(++n).padStart(2, '0');
 
 /* ---------------------------------------------------------------
    Borrador: lo que se escribe no se pierde aunque se cierre la pestaña
@@ -311,16 +309,24 @@ const bytesABase64 = (buffer) => {
   return btoa(binario);
 };
 
-const textoABase64 = (texto) => bytesABase64(new TextEncoder().encode(texto).buffer);
-
 function estado(mensaje, error = false) {
   const el = $('estado');
   el.textContent = mensaje;
   el.classList.toggle('escritorio__estado--error', error);
 }
 
+// Nombre de cada foto, en el orden en que salen: 2026-12-09_titulo-1.webp…
+function nombresDeFotos(base) {
+  const nombres = new Map(); // url temporal → nombre
+  for (const img of cuerpo.querySelectorAll('img')) {
+    const src = img.getAttribute('src');
+    if (pendientes.has(src) && !nombres.has(src)) nombres.set(src, `${base}-${nombres.size + 1}.webp`);
+  }
+  return nombres;
+}
+
 // Pasa el contenteditable a HTML limpio: fuera divs sueltos y estilos del navegador.
-function cuerpoLimpio() {
+function cuerpoLimpio(nombres) {
   const copia = cuerpo.cloneNode(true);
 
   copia.querySelectorAll('*').forEach((el) => {
@@ -335,10 +341,10 @@ function cuerpoLimpio() {
     if (el.tagName === 'I') el.replaceWith(Object.assign(document.createElement('em'), { innerHTML: el.innerHTML }));
   });
 
-  // Las fotos apuntan todavía al blob temporal: a su ruta definitiva.
+  // Las fotos apuntan todavía al blob temporal: a su nombre, al lado de la entrada.
   copia.querySelectorAll('img').forEach((img) => {
-    const subida = pendientes.get(img.getAttribute('src'));
-    if (subida) img.setAttribute('src', `/${subida.base}.webp`);
+    const nombre = nombres.get(img.getAttribute('src'));
+    if (nombre) img.setAttribute('src', nombre);
   });
 
   // Texto suelto sin envolver → párrafo.
@@ -361,27 +367,37 @@ function refrescarRuta() {
 $('titulo').addEventListener('input', refrescarRuta);
 $('fecha').addEventListener('change', refrescarRuta);
 
-/* Salida de emergencia, como el botón de descargar de El mundo de las Jordis:
-   si la clave ha caducado o GitHub no va, se guarda el archivo y se envía a
-   mano. El nombre ya sale bien puesto, así que solo hay que dejarlo en su
-   carpeta de posts/ y hacer push. */
-$('descargar').addEventListener('click', () => {
+// La entrada y sus fotos, ya con el nombre que tienen que tener.
+function ficherosDeLaEntrada() {
   const titulo = $('titulo').value.trim();
-  if (!titulo) return estado('Ponle un título.', true);
+  const base = `${$('fecha').value || hoy()}_${slugificar(titulo)}`;
+  const nombres = nombresDeFotos(base);
+  return [
+    { nombre: `${base}.html`, blob: new Blob([`<h1>${titulo}</h1>\n\n${cuerpoLimpio(nombres)}\n`], { type: 'text/html' }) },
+    ...[...nombres].map(([src, nombre]) => ({ nombre, blob: pendientes.get(src) })),
+  ];
+}
 
-  const fecha = $('fecha').value || hoy();
-  const nombre = `${fecha}_${slugificar(titulo)}.html`;
-  const fichero = new Blob([`<h1>${titulo}</h1>\n\n${cuerpoLimpio()}\n`], { type: 'text/html' });
+/* Sin clave, como en El mundo de las Jordis: se descargan la entrada y sus
+   fotos, y se suben juntas a su carpeta desde GitHub (el enlace la abre). Con
+   clave, sirve de salida de emergencia si GitHub no deja publicar. */
+$('descargar').addEventListener('click', async () => {
+  if (!$('titulo').value.trim()) return estado('Ponle un título.', true);
+  if (!cuerpo.textContent.trim() && !cuerpo.querySelector('img')) return estado('La entrada está vacía.', true);
 
-  const enlace = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(fichero),
-    download: nombre,
-  });
-  enlace.click();
-  URL.revokeObjectURL(enlace.href);
+  const ficheros = ficherosDeLaEntrada();
+  for (const f of ficheros) {
+    const enlace = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f.blob), download: f.nombre });
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
+    await new Promise((ok) => setTimeout(ok, 400)); // si van de golpe, el navegador se salta alguno
+  }
 
   const carpeta = $('categoria').value;
-  estado(`Guardado como ${nombre}. Va en posts/${carpeta}/`);
+  const subir = $('subir');
+  subir.href = `https://github.com/${repo}/upload/${rama}/posts/${carpeta}`;
+  subir.hidden = false;
+  estado(`Guardados ${ficheros.length === 1 ? 'el archivo' : `los ${ficheros.length} archivos`} en Descargas. Ahora: «Subirlos a la web» y arrástralos todos juntos.`);
 });
 
 $('publicar').addEventListener('click', async () => {
@@ -407,16 +423,10 @@ $('publicar').addEventListener('click', async () => {
       return estado('');
     }
 
-    const entrada = `<h1>${titulo}</h1>\n\n${cuerpoLimpio()}\n`;
-
-    // Los ficheros que van en este commit: la entrada y las fotos usadas.
-    const usadas = [...cuerpo.querySelectorAll('img')]
-      .map((img) => pendientes.get(img.getAttribute('src')))
-      .filter(Boolean);
-
-    const ficheros = [{ ruta: rutaEntrada, base64: textoABase64(entrada) }];
-    for (const foto of usadas) {
-      ficheros.push({ ruta: `${foto.base}.webp`, base64: bytesABase64(await foto.grande.arrayBuffer()) });
+    // Los ficheros que van en este commit: la entrada y sus fotos, en su carpeta.
+    const ficheros = [];
+    for (const f of ficherosDeLaEntrada()) {
+      ficheros.push({ ruta: `posts/${categoria}/${f.nombre}`, base64: bytesABase64(await f.blob.arrayBuffer()) });
     }
 
     estado('Subiendo…');

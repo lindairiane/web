@@ -90,6 +90,15 @@ async function leerEntradas() {
 
       html = html.replace(/^<!--\s*portada:.*?-->\s*/m, '').replace(/<h1[^>]*>[\s\S]*?<\/h1>\s*/i, '');
 
+      // Las fotos de las entradas nuevas van al lado del fichero y se nombran
+      // solas (src="2026-12-09_titulo-1.webp"): se buscan en su carpeta.
+      html = html.replace(/\bsrc="([^"/:]+\.webp)"/gi, (m, foto) => {
+        if (!existsSync(join(raiz, carpeta.name, foto))) {
+          fail(`posts/${carpeta.name}/${fichero}: falta la foto ${foto}. Súbela a posts/${carpeta.name}/, junto a la entrada.`);
+        }
+        return `src="/posts/${carpeta.name}/${foto}"`;
+      });
+
       entradas.push({
         slug,
         categoria: carpeta.name,
@@ -145,7 +154,7 @@ function img(ref) {
   rel = decodeURIComponent(rel)
     .replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]{3,4}$)/i, '')
     .replace(/(\.thumb)?\.(webp|jpe?g|png|gif)$/i, '');
-  const src = `assets/img/${rel}`;
+  const src = rel.startsWith('posts/') ? rel : `assets/img/${rel}`;
   if (!existsSync(join(ROOT, `${src}.webp`))) return null; // perdida (README) o no es una foto
   const big = `/${src}.webp`;
   return {
@@ -774,6 +783,8 @@ async function main() {
 
   // Estáticos
   await cp(join(ROOT, 'assets'), join(OUT, 'assets'), { recursive: true });
+  // Las fotos que van al lado de las entradas; los .html son el fuente, no se publican.
+  await cp(join(ROOT, 'posts'), join(OUT, 'posts'), { recursive: true, filter: (f) => !/\.(html|md)$/i.test(f) });
   // css/ y js/ van a assets/, junto a las fotos: así estaban las direcciones.
   for (const f of ['main.js', 'escribir.js', 'transicion.js']) await cp(join(ROOT, 'js', f), join(OUT, 'assets', f));
   for (const f of ['escribir.css', 'transicion.css']) await cp(join(ROOT, 'css', f), join(OUT, 'assets', f));
