@@ -10,3 +10,6 @@ node_modules/
 
 # Estado local de wrangler dev.
 .wrangler/
+
+# Secrets de wrangler dev (contraseña y token de prueba).
+.dev.vars

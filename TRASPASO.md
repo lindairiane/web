@@ -10,7 +10,7 @@ Para cuando Linda venga a Barcelona. Una hora con calma; la parte de verdad
 | Nuestra copia | `meowrhino/lindaporn` → `meowrhino.github.io/lindaporn/`, con `noindex` |
 | La de Linda | `lindairiane/web` (cuenta creada el 2026-08-30), la **misma historia** que la nuestra, al día (`36020c5` + este traspaso) |
 | Lo que se ve | `lindaporn.com`: Workers Builds lee `lindairiane/web` y publica cada push en ~4 min |
-| El editor | `lindaporn.com/escribir/` publica en `lindairiane/web` (`"repo"` de `data/site.json`) |
+| El editor | `lindaporn.com/escribir/`, con **contraseña**: el Worker publica en `lindairiane/web` (`REPO` de `wrangler.jsonc`) con un token que ella no ve. **Faltan los dos secrets** (paso 3) |
 | El correo del formulario | **sin hacer**: `lindaporn.com` no tiene MX, así que el formulario abre el `mailto:` |
 | `lindairiane.com` | ya no tiene DNS: el WordPress y su correo están caídos |
 
@@ -20,11 +20,16 @@ suyo (paso 7).
 
 ## Cómo va a escribir
 
-Como en El mundo de las Jordis, sin token ni VS Code: en `/escribir/`,
-**Escribir sin clave** → escribe → **Guardar** (se bajan la entrada y sus fotos,
-ya nombradas) → **Subirlos a la web** (abre GitHub en `posts/<categoría>/`) →
-arrastra todo → **Commit changes**. Solo hace falta que esté dentro de su
-cuenta de GitHub en el navegador. El token es opcional: un paso menos.
+Con una **contraseña** (manu, 2026-12-09: un token de GitHub que luego nadie
+sabe dónde encontrar no tiene sentido; es menos seguro, y se acepta). En
+`/escribir/` entra con la contraseña → escribe → **Publicar**. El Worker la
+comprueba (secret `PASSWORD`, cookie de 180 días, diez intentos por minuto) y
+hace el commit en su repo con un token **suyo** guardado como secret
+(`GITHUB_TOKEN`): ella no lo ve ni tiene que guardarlo.
+
+De reserva, como en El mundo de las Jordis: **Guardar** (se bajan la entrada y
+sus fotos, ya nombradas) → **Subirlos a la web** (abre GitHub en
+`posts/<categoría>/`) → arrastrar → **Commit changes**.
 
 ## 0. Al quedar (un mensaje)
 
@@ -42,7 +47,7 @@ Decidirlo lo primero, con ella:
 - **B. Se hace una cuenta nueva** (no quiere la `lindairiane`, o no hay forma de entrar).
   - [ ] Crea la cuenta **ella**, con su correo y su móvil. Su usuario: `<usuario>`.
   - [ ] En su cuenta, **New repository** → `web`, vacío (sin README ni licencia). Privado vale: publica Cloudflare.
-  - [ ] En `data/site.json`, `"repo": "<usuario>/web"`, en nuestra copia; commit.
+  - [ ] En nuestra copia, `"repo": "<usuario>/web"` en `data/site.json` y `"REPO": "<usuario>/web"` en `wrangler.jsonc`; commit.
   - [ ] Paso 2 con su repo, y en Cloudflare → Worker `lindairiane` → Settings → **Builds** → desconectar `lindairiane/web` y conectar `<usuario>/web`, rama `main`.
 
 ## 2. Su copia, sin historial
@@ -67,6 +72,13 @@ encima, solo si ella **no ha subido nada** todavía:
 ## 3. Cloudflare
 
 - [ ] ¿De quién es la cuenta de Cloudflare donde vive el Worker `lindairiane` y la zona `lindaporn.com`? Si es suya, que nos deje de **Members** (Administrator); si es nuestra, decidir si se la pasamos.
+
+**Los dos secrets de `/escribir/`** (sin ellos, Publicar dice que avise a Manu):
+
+- [ ] **El token**, en **su** GitHub (un token nuestro no llega a un repo de otra cuenta): Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate. Nombre `lindaporn-escribir`; caducidad **No expiration** (si no deja, un año y apuntarlo en el calendario); **Only select repositories** → su repo; Permissions → **Contents: Read and write**. Nada más.
+- [ ] Cloudflare → Workers → `lindairiane` → Settings → **Variables and Secrets** → Add → tipo **Secret**: `GITHUB_TOKEN` = ese token. No se apunta en ningún otro sitio: si se pierde, se hace otro y se pega aquí.
+- [ ] Otro **Secret**: `PASSWORD` = **la contraseña que elija ella** (que la escriba ella). Para cambiarla, se edita aquí; cerrar sesión en todos sus dispositivos viene solo.
+- [ ] Deploy (el panel lo pide al guardar un secret).
 - [ ] **El correo del formulario** (no está hecho): `lindaporn.com` → Email → **Email Routing** → habilitar (pone sus MX y SPF; la zona no tiene ninguno, no rompe nada).
 - [ ] Destination addresses → `lindairianescort@gmail.com` → que **lo verifique** desde el correo que le llega.
 - [ ] Opcional: catch-all `*@lindaporn.com` → su Gmail.
@@ -79,13 +91,12 @@ encima, solo si ella **no ha subido nada** todavía:
 
 Siguiendo solo [GUIA.md](GUIA.md):
 
-- [ ] `lindaporn.com/escribir/` → guardarlo en favoritos (o en la pantalla de inicio).
-- [ ] **Escribir sin clave**: una entrada de prueba con **una foto de su galería** (del iPhone, HEIC: que la convierta bien).
-- [ ] **Guardar** → **Subirlos a la web** → elegir los archivos de Descargas/Archivos → **Commit changes**.
-- [ ] La bolita en verde y la entrada en la web, con su foto.
-- [ ] **Borrarla** ella, desde GitHub (tres puntos → Delete file), la entrada y su foto.
+- [ ] `lindaporn.com/escribir/` → «Añadir a pantalla de inicio» → entra con su contraseña.
+- [ ] Una entrada de prueba con **una foto de su galería** (del iPhone, HEIC: que la convierta bien) → **Publicar**.
+- [ ] La bolita en verde en su repo y la entrada en la web, con su foto.
+- [ ] El plan B una vez: **Guardar** → **Subirlos a la web** → elegir los archivos → **Commit changes** (que vea que sabe llegar a GitHub).
+- [ ] **Borrarlas** ella, desde GitHub (tres puntos → Delete file), las entradas y sus fotos.
 - [ ] El formulario de contacto: que le llegue el correo (si no, `npx wrangler tail` dice por qué; casi siempre la dirección sin verificar).
-- [ ] Opcional, **la clave** (para publicar en un paso): su GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → solo el repo `web`, **Contents: Read and write**, caducidad un año → pegarla en `/escribir/` → **Entrar**. No se apunta en ningún sitio: si se pierde, se hace otra.
 
 ## 6. Comprobar en su dominio
 

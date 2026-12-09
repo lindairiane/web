@@ -1,15 +1,14 @@
 /* Editor para escribir entradas del blog desde el navegador.
    Las fotos se convierten a WebP aquí mismo, con el conversor de imgToWeb.
    Dos maneras de publicar:
-   - con clave (token de GitHub): un único commit con la entrada y sus fotos;
-   - sin clave, como en El mundo de las Jordis: «Guardar» descarga la entrada
+   - con contraseña: el Worker (worker.js) hace un único commit en GitHub con
+     la entrada y sus fotos;
+   - sin contraseña, como en El mundo de las Jordis: «Guardar» descarga la entrada
      y sus fotos, ya con su nombre, y se suben juntas a posts/<categoría>/
      desde la página de GitHub que se abre con el enlace.
    Las fotos van al lado de la entrada: 2026-12-09_titulo-1.webp. */
 
 const { repo, rama, web } = window.CONFIG;
-const API = `https://api.github.com/repos/${repo}`;
-const CLAVE = 'li-clave';
 
 // Lo de imgToWeb (receta 7). La miniatura la hace el build (sharp).
 const IMGTOWEB = 'https://meowrhino.github.io/imgToWeb/js/converter.js';
@@ -32,54 +31,51 @@ function slugificar(texto) {
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
-function pedir(ruta, opciones = {}) {
-  return fetch(`${API}${ruta}`, {
-    ...opciones,
-    headers: {
-      accept: 'application/vnd.github+json',
-      authorization: `Bearer ${sessionActual()}`,
-      ...opciones.headers,
-    },
-  }).then(async (res) => {
-    if (!res.ok) {
-      const detalle = await res.json().catch(() => ({}));
-      throw new Error(detalle.message || `Error ${res.status}`);
-    }
-    return res.json();
-  });
-}
-
-let clave = null;
-const sessionActual = () => clave;
-
 /* ---------------------------------------------------------------
-   Puerta de entrada
+   Puerta de entrada: la contraseña la comprueba el Worker (worker.js), que
+   deja una cookie para 180 días. Sin Worker (nuestra copia en github.io)
+   solo vale «Escribir sin contraseña».
    --------------------------------------------------------------- */
-async function entrar(valor) {
-  clave = valor;
-
-  // Comprobamos aquí que la clave además deja escribir: más vale enterarse al
-  // entrar que después de haber escrito una entrada entera.
-  const repositorio = await pedir('');
-  if (!repositorio.permissions?.push) {
-    throw new Error('esa clave solo deja leer, no publicar');
-  }
-
-  try {
-    localStorage.setItem(CLAVE, valor);
-  } catch {
-    /* navegador sin almacenamiento: valdrá solo para esta sesión */
-  }
-  abrirEditor(true);
+try {
+  localStorage.removeItem('li-clave'); // el token de GitHub de antes: fuera de este navegador
+} catch {
+  /* sin almacenamiento */
 }
 
-// conClave: publica directamente. Sin clave: solo «Guardar» y subirlo a mano.
+const mensajeDe = (res) => res.json().then((d) => d.mensaje).catch(() => `Error ${res.status}`);
+
+$('entrar').addEventListener('click', async () => {
+  const error = $('errorPuerta');
+  error.hidden = true;
+  try {
+    const res = await fetch('/api/entrar', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: $('password').value }),
+    });
+    if (!res.ok) throw new Error(res.status === 404 ? 'aquí no se puede entrar con contraseña; usa «Escribir sin contraseña»' : await mensajeDe(res));
+    $('password').value = '';
+    abrirEditor(true);
+  } catch (err) {
+    error.textContent = `No he podido entrar: ${err.message}`;
+    error.hidden = false;
+  }
+});
+
+$('password').addEventListener('keydown', (e) => e.key === 'Enter' && $('entrar').click());
+
+$('salir').addEventListener('click', async () => {
+  await fetch('/api/salir', { method: 'POST' }).catch(() => {});
+  location.reload();
+});
+
+// conClave: publica directamente. Sin ella: solo «Guardar» y subirlo a mano.
 function abrirEditor(conClave) {
   $('puerta').hidden = true;
   $('editor').hidden = false;
   $('salir').hidden = !conClave;
   $('publicar').hidden = !conClave;
-  // Sin clave, «Guardar» es el botón principal.
+  // Sin contraseña, «Guardar» es el botón principal.
   $('descargar').className = conClave ? 'escritorio__secundario' : 'boton';
   $('fecha').value = hoy();
   refrescarRuta();
@@ -88,36 +84,8 @@ function abrirEditor(conClave) {
 
 $('sinClave').addEventListener('click', () => abrirEditor(false));
 
-$('entrar').addEventListener('click', async () => {
-  const error = $('errorPuerta');
-  error.hidden = true;
-  try {
-    await entrar($('token').value.trim());
-  } catch (err) {
-    error.textContent = `No he podido entrar: ${err.message}`;
-    error.hidden = false;
-    clave = null;
-  }
-});
-
-$('token').addEventListener('keydown', (e) => e.key === 'Enter' && $('entrar').click());
-
-$('salir').addEventListener('click', () => {
-  try {
-    localStorage.removeItem(CLAVE);
-  } catch {
-    /* nada que borrar */
-  }
-  location.reload();
-});
-
-// Si ya entró alguna vez, directo al editor.
-try {
-  const guardada = localStorage.getItem(CLAVE);
-  if (guardada) entrar(guardada).catch(() => localStorage.removeItem(CLAVE));
-} catch {
-  /* sin almacenamiento: se pide la clave */
-}
+// Si ya entró en este navegador, directo al editor.
+fetch('/api/sesion').then((res) => res.ok && abrirEditor(true)).catch(() => {});
 
 /* ---------------------------------------------------------------
    Barra de formato
@@ -378,9 +346,9 @@ function ficherosDeLaEntrada() {
   ];
 }
 
-/* Sin clave, como en El mundo de las Jordis: se descargan la entrada y sus
-   fotos, y se suben juntas a su carpeta desde GitHub (el enlace la abre). Con
-   clave, sirve de salida de emergencia si GitHub no deja publicar. */
+/* Sin contraseña, como en El mundo de las Jordis: se descargan la entrada y
+   sus fotos, y se suben juntas a su carpeta desde GitHub (el enlace la abre).
+   Con contraseña, es la salida de emergencia si no se puede publicar. */
 $('descargar').addEventListener('click', async () => {
   if (!$('titulo').value.trim()) return estado('Ponle un título.', true);
   if (!cuerpo.textContent.trim() && !cuerpo.querySelector('img')) return estado('La entrada está vacía.', true);
@@ -400,76 +368,43 @@ $('descargar').addEventListener('click', async () => {
   estado(`Guardados ${ficheros.length === 1 ? 'el archivo' : `los ${ficheros.length} archivos`} en Descargas. Ahora: «Subirlos a la web» y arrástralos todos juntos.`);
 });
 
+async function enviar(categoria, ficheros, reemplazar) {
+  const res = await fetch('/api/publicar', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ categoria, ficheros, reemplazar }),
+  });
+  if (res.status === 409) {
+    if (!confirm('Ya hay una entrada con ese título y esa fecha. ¿La reemplazo?')) return false;
+    return enviar(categoria, ficheros, true);
+  }
+  if (!res.ok) throw new Error(await mensajeDe(res));
+  return true;
+}
+
 $('publicar').addEventListener('click', async () => {
-  const titulo = $('titulo').value.trim();
-  const fecha = $('fecha').value || hoy();
-  const categoria = $('categoria').value;
-  const slug = slugificar(titulo);
+  if (!$('titulo').value.trim()) return estado('Ponle un título.', true);
+  if (!cuerpo.textContent.trim() && !cuerpo.querySelector('img')) return estado('La entrada está vacía.', true);
 
-  if (!titulo) return estado('Ponle un título.', true);
-  if (!cuerpo.textContent.trim()) return estado('La entrada está vacía.', true);
-
-  const rutaEntrada = `posts/${categoria}/${fecha}_${slug}.html`;
   const boton = $('publicar');
   boton.disabled = true;
-
   try {
-    // ¿Existe ya una entrada con ese nombre?
-    const existe = await fetch(`${API}/contents/${rutaEntrada}?ref=${rama}`, {
-      headers: { authorization: `Bearer ${clave}` },
-    }).then((r) => r.ok);
-    if (existe && !confirm('Ya hay una entrada con ese título y esa fecha. ¿La reemplazo?')) {
-      boton.disabled = false;
-      return estado('');
-    }
-
-    // Los ficheros que van en este commit: la entrada y sus fotos, en su carpeta.
     const ficheros = [];
     for (const f of ficherosDeLaEntrada()) {
-      ficheros.push({ ruta: `posts/${categoria}/${f.nombre}`, base64: bytesABase64(await f.blob.arrayBuffer()) });
+      ficheros.push({ nombre: f.nombre, base64: bytesABase64(await f.blob.arrayBuffer()) });
     }
-
     estado('Subiendo…');
-    const ref = await pedir(`/git/ref/heads/${rama}`);
-    const commitPadre = await pedir(`/git/commits/${ref.object.sha}`);
+    if (!(await enviar($('categoria').value, ficheros, false))) return estado('');
 
-    const arbol = [];
-    for (const [i, f] of ficheros.entries()) {
-      estado(`Subiendo ${i + 1} de ${ficheros.length}…`);
-      const blob = await pedir('/git/blobs', {
-        method: 'POST',
-        body: JSON.stringify({ content: f.base64, encoding: 'base64' }),
-      });
-      arbol.push({ path: f.ruta, mode: '100644', type: 'blob', sha: blob.sha });
-    }
-
-    const nuevoArbol = await pedir('/git/trees', {
-      method: 'POST',
-      body: JSON.stringify({ base_tree: commitPadre.tree.sha, tree: arbol }),
-    });
-
-    const commit = await pedir('/git/commits', {
-      method: 'POST',
-      body: JSON.stringify({
-        message: `Nueva entrada: ${titulo}`,
-        tree: nuevoArbol.sha,
-        parents: [ref.object.sha],
-      }),
-    });
-
-    await pedir(`/git/refs/heads/${rama}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ sha: commit.sha }),
-    });
-
-    estado('Publicado. En un minuto estará en la web.');
+    estado('Publicado. En unos minutos estará en la web.');
     $('titulo').value = '';
     cuerpo.innerHTML = '';
     pendientes.clear();
     olvidarBorrador();
     refrescarRuta();
   } catch (err) {
-    estado(`No se ha podido publicar: ${err.message}`, true);
+    // El mensaje ya dice qué pasa; lo escrito sigue ahí, y «Guardar» siempre funciona.
+    estado(`${err.message} No cierres la pestaña: puedes darle a «Guardar».`, true);
   } finally {
     boton.disabled = false;
   }

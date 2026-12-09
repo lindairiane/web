@@ -17,21 +17,20 @@
   <button class="escritorio__salir" type="button" id="salir" hidden>Cerrar sesión</button>
 </header>
 
-<!-- Puerta: pide el token una sola vez y lo guarda en este navegador -->
+<!-- Puerta: la contraseña la comprueba el Worker y deja la sesión abierta en este navegador -->
 <section class="escritorio__caja" id="puerta">
   <h1>Entrar</h1>
   <p class="escritorio__ayuda">
-    Pega aquí tu clave de publicación. Se queda guardada en este dispositivo y no
-    vuelve a pedírtela.
+    Tu contraseña para escribir. En este dispositivo no vuelve a pedírtela.
   </p>
   <div class="campo">
-    <label for="token">Clave</label>
-    <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+    <label for="password">Contraseña</label>
+    <input id="password" type="password" autocomplete="current-password" spellcheck="false">
   </div>
   <p><button class="boton" type="button" id="entrar">Entrar</button></p>
   <p class="escritorio__error" id="errorPuerta" hidden></p>
   <p class="escritorio__ayuda">
-    ¿Sin clave? <button class="escritorio__secundario" type="button" id="sinClave">Escribir sin clave</button>:
+    ¿Sin contraseña? <button class="escritorio__secundario" type="button" id="sinClave">Escribir sin contraseña</button>:
     al acabar guardas la entrada con sus fotos y las subes a GitHub.
   </p>
 </section>

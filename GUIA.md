@@ -15,7 +15,8 @@ Para escribir tienes tu propia página de escribir.
 lindaporn.com/escribir/
 ```
 
-Guárdalo en favoritos. Dale a **Escribir sin clave**.
+Guárdalo en favoritos (en el móvil, «Añadir a pantalla de inicio»). La primera
+vez te pide **tu contraseña**; en ese dispositivo ya no vuelve a pedírtela.
 
 **2.** Rellena arriba: **título**, **fecha** (sale la de hoy) y **categoría**.
 
@@ -32,25 +33,26 @@ lo que dice, sin los colores ni las letras raras de donde venga.
 Puedes meter todas las que quieras. Se preparan solas para que la web no pese
 (también las del iPhone): no hace falta que las reduzcas antes.
 
-**5.** Botón **Guardar**. Se bajan a tu carpeta de Descargas la entrada y sus
-fotos, ya con su nombre puesto: no les cambies el nombre.
+**5.** Botón **Publicar**.
 
-Si el navegador pregunta si deja descargar varios archivos, dile que sí.
+En unos minutos está en la web. Si actualizas y no está, espera un poco más y
+vuelve a actualizar.
 
-**6.** Botón **Subirlos a la web**. Se abre GitHub, ya en la carpeta buena
-(la primera vez, entra con tu cuenta). Arrastra ahí **todos** los archivos que
-acabas de guardar, juntos, y dale al botón verde **Commit changes**.
+### Si no te deja publicar: guardar y subir
 
-Desde el móvil: en vez de arrastrar, **choose your files** y los eliges.
+Pasa si se ha olvidado la contraseña o algo falla. No cierres la pestaña:
 
-**7.** En un par de minutos está en la web. Si actualizas y no está, espera un
-poco más y vuelve a actualizar.
+**1.** Botón **Guardar**. Se bajan a tu carpeta de Descargas la entrada y sus
+fotos, ya con su nombre puesto: no les cambies el nombre. Si el navegador
+pregunta si deja descargar varios archivos, dile que sí.
 
-### Con clave, un paso menos
+**2.** Botón **Subirlos a la web**. Se abre GitHub, ya en la carpeta buena
+(entra con tu cuenta si te lo pide). Arrastra ahí **todos** los archivos que
+acabas de guardar, juntos, y dale al botón verde **Commit changes**. Desde el
+móvil, en vez de arrastrar, **choose your files**.
 
-Si tienes una clave de publicación (te la hacemos juntas), en vez de **Escribir
-sin clave** la pegas y das a **Entrar**. Entonces sale el botón **Publicar**,
-que hace los pasos 5 y 6 él solo. Sin clave se llega a lo mismo.
+Sin contraseña también se puede empezar así: **Escribir sin contraseña**, y al
+acabar, estos dos pasos.
 
 ---
 
@@ -85,12 +87,17 @@ En GitHub, en la página de tu web (`github.com/lindairiane/web`), al lado de lo
 **«No he podido usar la foto»** → recarga la página y vuelve a ponerla. Si
 sigue sin querer, guárdala como JPG y prueba con esa.
 
-**Con clave: «Ya hay una entrada con ese título y esa fecha»** → o la escribiste
-antes, o le has puesto el mismo título que a otra del mismo día. Si dices que sí,
-reemplaza la anterior.
+**«Esa no es la contraseña»** → mira mayúsculas y que no se haya colado un
+espacio. Tras diez intentos seguidos hay que esperar un minuto.
 
-**Con clave: «No se ha podido publicar»** o **se ha caducado la clave** → no
-cierres la pestaña: dale a **Guardar** y súbela como en el paso 6.
+**«Ya hay una entrada con ese título y esa fecha»** → o la escribiste antes, o le
+has puesto el mismo título que a otra del mismo día. Si dices que sí, reemplaza
+la anterior: así también se corrige una entrada.
+
+**«No se ha podido publicar»** → no cierres la pestaña: **Guardar** y súbela
+(arriba, «Si no te deja publicar»). Si dice que avises a Manu, avísale igual.
+
+**Se te ha olvidado la contraseña** → Manu te pone otra.
 
 ---
 

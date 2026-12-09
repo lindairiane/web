@@ -1,5 +1,8 @@
-/* Lo único que corre en servidor de toda la web: recibir el formulario de
-   contacto y mandárselo a Linda por correo.
+/* Lo único que corre en servidor de toda la web:
+   - /api/contacto: el formulario de contacto, por correo a Linda;
+   - /api/entrar, /api/sesion, /api/salir y /api/publicar: lo de /escribir/.
+     Linda entra con una contraseña (el secret PASSWORD) y el Worker hace el
+     commit en GitHub con el secret GITHUB_TOKEN, que ella nunca ve.
    El resto (dist/) lo sirve Cloudflare como ficheros estáticos, sin pasar
    por aquí. Sin dependencias. */
 
@@ -10,15 +13,137 @@ const LIMITE_CAMPO = 2000;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const post = request.method === 'POST';
 
     if (url.pathname === '/api/contacto') {
-      if (request.method !== 'POST') return texto('Método no permitido', 405);
+      if (!post) return texto('Método no permitido', 405);
       return recibirContacto(request, env);
+    }
+    if (url.pathname === '/api/entrar' && post) return entrar(request, env);
+    if (url.pathname === '/api/sesion') return texto('', (await dentro(request, env)) ? 200 : 401);
+    if (url.pathname === '/api/salir' && post) return new Response(null, { status: 204, headers: { 'set-cookie': cookie('', 0) } });
+    if (url.pathname === '/api/publicar' && post) {
+      if (!deAqui(request) || !(await dentro(request, env))) return texto('Tienes que volver a entrar con la contraseña.', 401);
+      return publicar(request, env);
     }
 
     return env.ASSETS.fetch(request);
   },
 };
+
+/* ---------------------------------------------------------------
+   La sesión de /escribir/ (como /admin/ de lasadcum): una cookie con la
+   hora, firmada con la contraseña. Cambiar la contraseña cierra todas.
+   --------------------------------------------------------------- */
+const SESION = 'linda';
+const DIAS = 180;
+
+async function firmar(env, msg) {
+  const clave = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.PASSWORD),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', clave, new TextEncoder().encode(msg));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Sin salir antes al primer carácter distinto: el tiempo no dice cuánto se ha acertado.
+function iguales(a, b) {
+  let r = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return r === 0;
+}
+
+async function dentro(req, env) {
+  if (!env.PASSWORD) return false;
+  const c = new RegExp(`(?:^|;\\s*)${SESION}=(\\d+)\\.([0-9a-f]+)`).exec(req.headers.get('cookie') || '');
+  return !!c && Date.now() - Number(c[1]) < DIAS * 864e5 && iguales(c[2], await firmar(env, c[1]));
+}
+
+const cookie = (valor, edad) => `${SESION}=${valor}; Path=/; Max-Age=${edad}; HttpOnly; Secure; SameSite=Strict`;
+
+// Lo que escribe tiene que venir de la propia web (un formulario de otra no puede).
+const deAqui = (req) => req.headers.get('origin') === new URL(req.url).origin;
+
+async function entrar(req, env) {
+  if (!deAqui(req)) return texto('No.', 403);
+  if (!env.PASSWORD) return texto('Falta la contraseña en Cloudflare (el secret PASSWORD): avisa a Manu.', 500);
+  // Sin los espacios de los lados: uno de más al pegarla no deja fuera.
+  const pw = String((await req.json().catch(() => ({}))).password || '').trim();
+  let libre = true; // diez intentos por minuto y por IP (wrangler.jsonc → ratelimits)
+  try {
+    libre = (await env.LOGIN_LIMIT?.limit({ key: req.headers.get('cf-connecting-ip') || 'local' }))?.success ?? true;
+  } catch (e) {
+    console.error('sin límite de intentos:', e);
+  }
+  if (libre && iguales(pw, env.PASSWORD.trim())) {
+    const ahora = String(Date.now());
+    return new Response(null, { status: 204, headers: { 'set-cookie': cookie(`${ahora}.${await firmar(env, ahora)}`, DIAS * 86400) } });
+  }
+  console.log('entrada fallida', { libre }); // en Workers → Logs, sin nada de la contraseña
+  await new Promise((r) => setTimeout(r, 1000));
+  return texto(libre ? 'Esa no es la contraseña.' : 'Demasiados intentos: espera un minuto.', 401);
+}
+
+/* ---------------------------------------------------------------
+   Publicar: la entrada y sus fotos, en un único commit en posts/<categoría>/
+   del repo de Linda. Workers Builds reconstruye la web sola.
+   --------------------------------------------------------------- */
+const NOMBRE = /^\d{4}-\d{2}-\d{2}_[a-z0-9-]+(?:\.html|-\d+\.webp)$/;
+
+async function publicar(req, env) {
+  if (!env.GITHUB_TOKEN) return texto('Falta la clave de GitHub en Cloudflare (el secret GITHUB_TOKEN): avisa a Manu.', 500);
+
+  const { categoria, ficheros, reemplazar } = await req.json().catch(() => ({}));
+  if (!/^[a-z0-9-]+$/.test(categoria || '')) return texto('Falta la categoría.', 400);
+  if (!Array.isArray(ficheros) || !ficheros.length || ficheros.some((f) => !NOMBRE.test(f?.nombre || '') || typeof f.base64 !== 'string')) {
+    return texto('La entrada no ha llegado bien. Prueba otra vez.', 400);
+  }
+  const entrada = ficheros.filter((f) => f.nombre.endsWith('.html'));
+  if (entrada.length !== 1) return texto('La entrada no ha llegado bien. Prueba otra vez.', 400);
+
+  const gh = (ruta, opciones = {}) =>
+    fetch(`https://api.github.com/repos/${env.REPO}${ruta}`, {
+      ...opciones,
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        'user-agent': 'lindaporn-escribir',
+        ...opciones.headers,
+      },
+    });
+  const pedir = async (ruta, opciones) => {
+    const res = await gh(ruta, opciones);
+    if (!res.ok) {
+      console.error('GitHub', ruta, res.status, await res.text());
+      throw new Error(res.status === 401 ? 'la clave de GitHub ha caducado: avisa a Manu' : `GitHub ha dicho ${res.status}`);
+    }
+    return res.json();
+  };
+
+  const carpeta = `posts/${categoria}`;
+  try {
+    const existe = (await gh(`/contents/${carpeta}/${entrada[0].nombre}?ref=${env.RAMA}`)).ok;
+    if (existe && !reemplazar) return texto('existe', 409);
+
+    const ref = await pedir(`/git/ref/heads/${env.RAMA}`);
+    const padre = await pedir(`/git/commits/${ref.object.sha}`);
+    const arbol = [];
+    for (const f of ficheros) {
+      const blob = await pedir('/git/blobs', { method: 'POST', body: JSON.stringify({ content: f.base64, encoding: 'base64' }) });
+      arbol.push({ path: `${carpeta}/${f.nombre}`, mode: '100644', type: 'blob', sha: blob.sha });
+    }
+    const nuevo = await pedir('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: padre.tree.sha, tree: arbol }) });
+    const titulo = new TextDecoder().decode(Uint8Array.from(atob(entrada[0].base64), (c) => c.charCodeAt(0)))
+      .match(/<h1>([\s\S]*?)<\/h1>/)?.[1] || entrada[0].nombre;
+    const commit = await pedir('/git/commits', {
+      method: 'POST',
+      body: JSON.stringify({ message: `${existe ? 'Corrige' : 'Nueva entrada'}: ${titulo}`, tree: nuevo.sha, parents: [ref.object.sha] }),
+    });
+    await pedir(`/git/refs/heads/${env.RAMA}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha }) });
+  } catch (err) {
+    return texto(`No se ha podido publicar: ${err.message}.`, 502);
+  }
+  return texto('Publicado. En unos minutos estará en la web.', 200);
+}
 
 const texto = (mensaje, estado) =>
   new Response(JSON.stringify({ mensaje }), {

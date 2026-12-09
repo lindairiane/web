@@ -122,13 +122,18 @@ y en el sitemap.
 En `/escribir/` hay un editor que hace todo eso solo: título, fecha, categoría,
 texto con negrita/cursiva/enlaces y fotos. Dos maneras de publicar:
 
-- **Sin clave** (la de Linda, como en El mundo de las Jordis): **Guardar**
-  descarga la entrada y sus fotos, ya nombradas, y **Subirlos a la web** abre
-  `github.com/<repo>/upload/main/posts/<categoría>`, donde se arrastran juntas
-  y se hace el commit. Sin token ni VS Code: basta con su sesión de GitHub.
-- **Con clave**: **Publicar** hace **un único commit** con la entrada y sus
-  imágenes por la API de GitHub, con un *fine-grained token* que se guarda en
-  el navegador de quien escribe.
+- **Con contraseña** (la de Linda): **Publicar** manda la entrada y sus fotos a
+  `worker.js` (`/api/publicar`), que hace **un único commit** en `posts/<categoría>/`
+  del repo de `REPO` (`wrangler.jsonc`) con el secret `GITHUB_TOKEN` (fine-grained,
+  de su cuenta, Contents: write). La contraseña es el secret `PASSWORD`; la sesión,
+  una cookie firmada con ella (180 días, como el `/admin/` de lasadcum), y diez
+  intentos por minuto y por IP (`ratelimits`). Probarlo en local: `.dev.vars` con
+  `PASSWORD`, `GITHUB_TOKEN`, `REPO` y `RAMA` (una rama de prueba) y `npm run dev`.
+- **Sin contraseña** (de reserva, y la única en nuestra copia de github.io, que no
+  tiene Worker; como en El mundo de las Jordis): **Guardar** descarga la entrada y
+  sus fotos, ya nombradas, y **Subirlos a la web** abre
+  `github.com/<repo>/upload/main/posts/<categoría>`, donde se arrastran juntas y
+  se hace el commit.
 
 Las fotos se convierten a WebP **en el propio navegador** con el conversor de
 imgToWeb (≤ 2000 px, q85; lee HEIC y saca WebP también en Safari); la miniatura

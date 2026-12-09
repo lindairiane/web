@@ -31,8 +31,17 @@
 
   "vars": {
     "REMITENTE": "web@lindaporn.com",
-    "DESTINO": "lindairianescort@gmail.com"
+    "DESTINO": "lindairianescort@gmail.com",
+    // Dónde publica /escribir/: el mismo repo que "repo" en data/site.json.
+    "REPO": "lindairiane/web",
+    "RAMA": "main"
   },
+
+  // Y dos secrets, en Workers → lindairiane → Settings → Variables and Secrets
+  // (o `npx wrangler secret put …`): PASSWORD, la contraseña de /escribir/, y
+  // GITHUB_TOKEN, un fine-grained token de su cuenta con Contents: write en su
+  // repo. Diez intentos de contraseña por minuto y por IP:
+  "ratelimits": [{ "name": "LOGIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
 
   "observability": {
     "enabled": true
