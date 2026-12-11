@@ -137,6 +137,7 @@ que haya **entre comillas** y guardas.
 | los precios de Servicios | `"services"` → `"rates"` (cada línea, `"item"` y `"price"`) |
 | los precios de BDSM | `"bdsm"` → `"rates"` |
 | las fotos de las galerías | `"galleries"` → `"photos"` |
+| las fotos del carrusel de la portada | `"hero"` → `"photos"` (una o dos por tema: la grande y la pequeña) |
 | lo que sale en Google | `"description"` |
 
 **La regla de oro**: cambia solo lo de dentro de las comillas. Las comas, los

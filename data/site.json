@@ -37,17 +37,7 @@
     },
     {
       "text": "Fotos",
-      "url": "/ultimas-fotos/",
-      "children": [
-        {
-          "text": "Últimas Fotos",
-          "url": "/ultimas-fotos/"
-        },
-        {
-          "text": "Mis Fotos",
-          "url": "/mis-fotos/"
-        }
-      ]
+      "url": "/ultimas-fotos/"
     },
     {
       "text": "Servicios",
@@ -102,31 +92,28 @@
       "url": "/nota-legal/"
     }
   ],
-  "_hero": "«tone» es el color de la letra sobre esa foto: \"oscuro\" o \"claro\".",
+  "_hero": "Cada tema del carrusel lleva una o dos fotos en «photos»: la primera, la grande; la segunda, la pequeña que se le pone encima.",
   "hero": [
     {
       "title": "El placer de los sentidos",
       "subtitle": "Linda Iriane",
       "button": "Contacta",
       "url": "/contacto/",
-      "image": "2018/10/slider-desnuda-escort-linda-004",
-      "tone": "oscuro"
+      "photos": ["2026/12/portada-1"]
     },
     {
       "title": "Pasión por viajar",
       "subtitle": "Linda Iriane",
       "button": "Contacta",
       "url": "/contacto/",
-      "image": "2018/10/slider-playa-escort-linda-002",
-      "tone": "claro"
+      "photos": ["2026/12/portada-2", "2026/12/portada-3"]
     },
     {
       "title": "Relación Sex & Art",
       "subtitle": "Linda Iriane",
       "button": "Descubre mi pasión",
       "url": "/sex-and-art/",
-      "image": "2018/10/slider-sex-and-art-escort-linda-003",
-      "tone": "oscuro"
+      "photos": ["2026/12/portada-4"]
     }
   ],
   "home": {
@@ -314,35 +301,10 @@
         "2019/02/fn-linda-005",
         "2019/02/fn-linda-006",
         "2019/02/fn-linda-007",
-        "2018/10/linda-iriane-porn-escort-rayas",
-        "2018/10/linda-iriane-porn-escort-echada",
-        "2018/10/linda-iriane-porn-escort-contraluz",
         "2018/10/mis-ultimas-desnuda-posada-001",
         "2018/10/mis-ultimas-desnuda-posado-002",
         "2018/10/mis-ultimas-desnuda-posado-003",
         "2018/10/mis-ultimas-desnuda-exterior-005"
-      ]
-    },
-    "mis-fotos": {
-      "title": "Mis Fotos",
-      "intro": "",
-      "photos": [
-        "2018/10/fotos-002",
-        "2018/10/fotos-003",
-        "2018/10/fotos-004",
-        "2018/10/fotos-006",
-        "2018/10/fotos-007",
-        "2018/10/fotos-008",
-        "2018/10/fotos-009",
-        "2018/10/fotos-010",
-        "2018/10/fotos-011",
-        "2018/10/fotos-012",
-        "2018/10/fotos-013",
-        "2018/10/fotos-014",
-        "2018/10/fotos-015",
-        "2018/10/fotos-016",
-        "2018/10/ufotos-004",
-        "2018/10/ufotos-006"
       ]
     }
   },

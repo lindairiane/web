@@ -1,0 +1,4 @@
+# Cloudflare los aplica antes de servir dist/ (lo copia build/build.mjs).
+# Mis Fotos se quitó el 2026-12-11 (fotos viejas); la dirección estaba en Google.
+/mis-fotos/ /ultimas-fotos/ 301
+/mis-fotos /ultimas-fotos/ 301

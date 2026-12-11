@@ -292,17 +292,22 @@ function paginaHome() {
 
   const slides = site.hero
     .map((s, i) => {
-      const foto = img(s.image);
-      const claro = s.tone === 'claro';
+      // Las fotos se componen aquí (marco y la pequeña encima de la grande),
+      // así Linda las cambia en site.json sin montar ninguna imagen.
+      const fotos = s.photos
+        .map(img)
+        .filter(Boolean)
+        .map((f) => `<img src="${ruta(f.big, ctx.prefix)}" alt="" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`)
+        .join('');
       // Solo el primer rótulo es el h1 de la página: tres h1 en una misma
       // página confunden a los lectores de pantalla y al buscador.
       const T = i === 0 ? 'h1' : 'p';
-      return `<div class="hero__slide" data-activa="${i === 0}" data-texto="${esc(s.tone || 'oscuro')}" aria-hidden="${i !== 0}">
-        ${foto ? `<img class="hero__img" src="${ruta(foto.big, ctx.prefix)}" alt="" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : ''}
+      return `<div class="hero__slide" data-activa="${i === 0}" aria-hidden="${i !== 0}">
+        <div class="hero__fotos">${fotos}</div>
         <div class="contenedor hero__texto">
           <${T} class="hero__titulo">${esc(s.title)}</${T}>
           <p class="hero__nombre">${esc(s.subtitle)}</p>
-          <a class="boton${claro ? ' boton--claro' : ''}" href="${ruta(s.url, ctx.prefix)}">${esc(s.button)}</a>
+          <a class="boton" href="${ruta(s.url, ctx.prefix)}">${esc(s.button)}</a>
         </div>
       </div>`;
     })
@@ -380,7 +385,7 @@ function paginaHome() {
       ctx,
       contenido,
       descripcion: site.description,
-      imagen: og(site.hero[0].image),
+      imagen: og(site.hero[0].photos[0]),
     }),
   };
 }
@@ -780,8 +785,7 @@ async function main() {
     paginaHome(),
     paginaTarifas('services', '/servicios/'),
     paginaTarifas('bdsm', '/bdsm/'),
-    paginaGaleria('ultimas-fotos'),
-    paginaGaleria('mis-fotos'),
+    ...Object.keys(site.galleries).map(paginaGaleria),
     paginaContacto(),
     ...site.legalPages.map(paginaWp),
     ...paginasBlog(),
@@ -801,6 +805,7 @@ async function main() {
   for (const f of ['main.js', 'escribir.js', 'transicion.js']) await cp(join(ROOT, 'js', f), join(OUT, 'assets', f));
   for (const f of ['escribir.css', 'transicion.css']) await cp(join(ROOT, 'css', f), join(OUT, 'assets', f));
   await cp(join(ROOT, '_headers'), join(OUT, '_headers'));
+  await cp(join(ROOT, '_redirects'), join(OUT, '_redirects'));
   if (sharp) await hacerImagenes();
 
   // Las @font-face van dentro de la hoja principal: una petición menos y

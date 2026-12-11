@@ -50,6 +50,7 @@ export function validar(dato, esquema, fichero) {
     if (s.pattern && typeof v === 'string' && !new RegExp(s.pattern).test(v)) e.push(`${donde}: "${v}" no tiene la forma que toca${pista}`);
     if (s.minimum != null && typeof v === 'number' && v < s.minimum) e.push(`${donde} tiene que ser ${s.minimum} o más`);
     if (Array.isArray(v)) {
+      if (s.minItems != null && v.length < s.minItems) e.push(`${donde}: como poco ${s.minItems}`);
       if (s.maxItems != null && v.length > s.maxItems) e.push(`${donde}: como mucho ${s.maxItems}`);
       if (s.items) v.forEach((x, i) => e.push(...mirar(x, s.items, [...camino, String(i + 1)])));
     } else if (tipo(v) === 'object') {

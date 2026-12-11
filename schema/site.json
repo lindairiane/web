@@ -162,24 +162,22 @@
           "url": {
             "$ref": "#/$defs/url"
           },
-          "image": {
-            "$ref": "#/$defs/foto"
-          },
-          "tone": {
-            "type": "string",
-            "enum": [
-              "oscuro",
-              "claro"
-            ],
-            "description": "El color de la letra sobre la foto."
+          "photos": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/$defs/foto"
+            },
+            "description": "Una o dos fotos: la primera, la grande; la segunda, la pequeña que va encima."
           }
         },
         "required": [
           "title",
-          "image"
+          "photos"
         ]
       },
-      "description": "Las fotos que van pasando arriba de la portada; la primera también sale al compartir."
+      "description": "Los temas que van pasando arriba de la portada; la primera foto del primero también sale al compartir."
     },
     "home": {
       "type": "object",
@@ -314,7 +312,7 @@
     },
     "galleries": {
       "type": "object",
-      "description": "Las galerías: /ultimas-fotos/ y /mis-fotos/.",
+      "description": "Las galerías: cada una es una página, /<nombre>/ (ahora, /ultimas-fotos/).",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

@@ -16,7 +16,7 @@ en su versión para un blog: las entradas son ficheros por fecha, no carpetas de
 | Alojamiento | hosting con PHP | Cloudflare Workers (static assets) |
 | Imágenes | JPG/PNG sin optimizar | WebP (261 imágenes, 26 MB; las miniaturas, del build) |
 
-111 páginas: 8 fijas, 91 entradas de blog, 8 de paginación, 2 categorías, el editor y un 404.
+110 páginas: 7 fijas, 91 entradas de blog, 8 de paginación, 2 categorías, el editor y un 404.
 
 ---
 
@@ -78,6 +78,13 @@ Lo de leer del WordPress viejo (`extract`, `images`, `fonts`) ya se hizo y está
 ### Cambiar un texto, un precio o el teléfono
 
 Todo está en [`data/site.json`](data/site.json). Edita, `npm run build`, listo.
+
+### Cambiar las fotos del carrusel de la portada
+
+Cada tema de `"hero"` en `site.json` lleva una o dos fotos en `"photos"`: la
+primera es la grande y la segunda, la pequeña que se le monta encima. El marco y
+la composición los pone el CSS (`.hero__fotos`), así que van tal cual, en color
+y enteras, sin recortar. Las de 2026 están en `assets/img/2026/12/portada-N`.
 
 ### Añadir una foto a una galería
 

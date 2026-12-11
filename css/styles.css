@@ -518,9 +518,8 @@ hr {
 /* ---------------------------------------------------------------
    Hero / carrusel de portada
    --------------------------------------------------------------- */
-/* Las fotos del carrusel son 1920×800 y llevan la composición dentro
-   (el marco, las fotos superpuestas y el hueco claro para el texto).
-   Respetando esa proporción no se recortan y el texto cae donde debe. */
+/* El carrusel guarda la proporción del slider original: el texto a la
+   izquierda, sobre blanco, y las fotos a la derecha (.hero__fotos). */
 /* `width: 100%` es imprescindible: sin un ancho definido, cuando el
    `min-height` gana en pantallas estrechas la proporción estira el ancho
    (416px × 12/5 = 998px) en vez de la altura, y el hero se sale de la página. */
@@ -554,8 +553,7 @@ hr {
   pointer-events: auto;
 }
 
-/* Las fotos del carrusel ya vienen compuestas y en blanco y negro:
-   el texto va en negro encima de la parte clara, como en el original. */
+/* La foto de las cabeceras de Servicios y BDSM. */
 .hero__img {
   position: absolute;
   inset: 0;
@@ -564,8 +562,47 @@ hr {
   object-fit: cover;
 }
 
+/* Las fotos de cada tema, compuestas como en el slider original: un marco
+   fino y, si hay dos, la pequeña montada sobre la grande. Van enteras, sin
+   recortar (contain), sea cual sea su proporción. */
+.hero__fotos {
+  position: absolute;
+  /* Pegada a la derecha y no más alta: así no pisa el rótulo. */
+  top: 9%;
+  right: 2%;
+  height: 82%;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero__fotos::before {
+  content: '';
+  position: absolute;
+  inset: 0 22% 8% 14%;
+  border: 1px solid var(--tinta);
+}
+
+.hero__fotos img {
+  position: relative;
+  height: 86%;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.hero__fotos img + img {
+  height: 68%;
+  align-self: flex-start;
+  margin-top: 6%;
+  margin-left: -8%;
+}
+
 /* Zoom lentísimo, el «ken burns» que traía el slider original. */
-.hero__slide[data-activa='true'] .hero__img {
+.hero__slide[data-activa='true'] .hero__img,
+.hero__slide[data-activa='true'] .hero__fotos {
   animation: hero-zoom 10s linear forwards;
 }
 
@@ -588,11 +625,6 @@ hr {
   align-items: flex-start;
   /* Proporcional a la altura del hero, que ahora la marca la proporción. */
   padding-block: clamp(1.5rem, 4vw, 5rem);
-}
-
-/* Cada foto pide un color: la de la playa es oscura, las otras dos claras. */
-.hero__slide[data-texto='claro'] {
-  color: var(--papel);
 }
 
 /* El tamaño va en la clase, no en el h1: solo el primer slide es h1 y los
@@ -626,12 +658,10 @@ hr {
   justify-content: center;
 }
 
-/* La foto del carrusel mide 1800×750: para que quepa entera sin recortar hacen
-   falta unos 1000px de ancho. Por debajo de eso el recorte se come el hueco
-   claro que la composición reserva para el texto y el rótulo cae sobre la
-   parte oscura. Así que hasta 62rem —el mismo punto en el que aparecen las
-   bandas laterales— se apila: texto sobre blanco y la foto entera debajo,
-   que es lo que hacía el original en pantallas estrechas. */
+/* Por debajo de unos 1000px de ancho el texto y las fotos ya no caben uno al
+   lado del otro. Así que hasta 62rem —el mismo punto en el que aparecen las
+   bandas laterales— se apila: texto sobre blanco y las fotos debajo, que es
+   lo que hacía el original en pantallas estrechas. */
 @media (max-width: 62rem) {
   .hero,
   .hero--interior {
@@ -658,25 +688,20 @@ hr {
     animation: none;
   }
 
-  /* Sobre blanco, todos los rótulos en tinta, también los del slide claro. */
-  .hero__slide,
-  .hero__slide[data-texto='claro'] {
-    color: var(--tinta);
+  .hero__fotos,
+  .hero__slide[data-activa='true'] .hero__fotos {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: 40rem;
+    height: auto;
+    margin-inline: auto;
+    animation: none;
   }
 
   .hero__texto {
     height: auto;
     padding-block: 2.5rem 2rem;
-  }
-
-  .hero__slide .boton--claro {
-    border-color: var(--tinta);
-    color: var(--tinta);
-  }
-
-  .hero__slide .boton--claro:hover {
-    background: var(--tinta);
-    color: var(--papel);
   }
 
   .hero__nav {
